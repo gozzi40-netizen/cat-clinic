@@ -9,7 +9,7 @@
 <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<title>Cat Clinic</title>
+<title>Cat Clinic V3</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f8eedc;color:#503b36;font:16px/1.35 ui-rounded,'Trebuchet MS',sans-serif;text-align:center}
@@ -238,17 +238,22 @@ main #hint.welcome:not(:empty){top:auto;bottom:calc(38px + env(safe-area-inset-b
 'use strict';
 const $ = id => document.getElementById(id), modal = $('modal'), DEBUG_ENABLED = true, H = 3600000, KEY = 'catclinic.v1';
 const CONFIG = { zenXP: 13500, zenAge: 60 * 24 * H, start: 300, pay: 100, bonus: 25, xp: 10, day: 4 * H, window: 24 * H, quick: 30000, fast: [5, 15], slow: [30, 60], weights: [10, 5, 2, 1], pity: 20,
+    // Kibble economy: prices in monete, one portion per arriving cat.
+    garden: 6, bowls: 3, bowl: 5, packs: [[10, 60, 1], [50, 250, 5]], sick: .5, wellRun: 3, stay: 90000, petOdds: .2, petCoins: 5, gift: 5, giftEvery: 4 * H,
     levels: [[0, 0, 0, 4], [30, 300, 2, 5], [100, 600, 4, 6], [250, 1000, 7, 7], [550, 1500, 10, 8], [1000, 2000, 14, 9], [1700, 2700, 18, 10], [2600, 3500, 23, 11], [3800, 4500, 28, 12], [6000, 5500, 35, 12]] };
 const names = 'Filippo Luna Nocciola Milo Pina Romeo Nebbia Biscotto Oliva Pepe Moka Sushi Nuvola Tigro Zelda Briciola Pongo Iris Arturo Nina Pixel Mirtillo Zenzero Cleo Gigi Tofu Dante Perla Yuki Galileo'.split(' ');
 const cures = ['Fasciatura', 'Medicina', 'Disinfettante', 'Reidratazione', 'Spazzola', 'Collirio'], symptoms = ['zampina', 'malessere', 'graffio', 'disidratazione', 'pelo', 'occhietti'], rooms = ['Accettazione', 'Cura', 'Degenza'];
 const range = n => Array.from({ length: n }, (_, i) => i), tier = i => i < 12 ? 0 : i < 22 ? 1 : i < 28 ? 2 : 3;
 const capacity = s => CONFIG.levels[s.level - 1][3], waiting = s => s.list.filter(e => e.phase === 0), active = s => s.list.filter(e => e.phase), ward = s => s.list.filter(e => e.phase >= 2);
+const inBowls = s => s.food.bowls.reduce((a, n) => a + n, 0);
+// stock: portions at home. gift: earliest time of the next free portions. run: healthy arrivals in a row.
+const newFood = () => ({ bowls: range(CONFIG.bowls).map(() => 0), stock: 0, first: true, gift: 0, run: 0 });
 // State and deterministic random stream
 
 function fresh(t, seed) {
-    let s = { schemaVersion: 2, history: [], opened: t, milestones: [], savedAt: t, offset: 0, coins: CONFIG.start, cc: 0, xp: 0, level: 1, seed, serial: 0, next: t, pity: 0, list: [], seen: [], stats: range(30).map(() => [0, 0]), inventory: [0, 1], slots: [0, 1, -1, -1, -1, -1], album: [], music: true, sound: true, debug: false, first: true };
+    let s = { schemaVersion: 2, history: [], opened: t, milestones: [], savedAt: t, offset: 0, coins: CONFIG.start, cc: 0, xp: 0, level: 1, seed, serial: 0, next: t, pity: 0, list: [], seen: [], stats: range(30).map(() => [0, 0]), inventory: [0, 1], slots: [0, 1, -1, -1, -1, -1], album: [], music: true, sound: true, debug: false, first: true, food: newFood() };
     for (let i = 0; i < 3; i++)
-        spawn(s, t);
+        spawn(s, t, true);
     return s;
 }
 
@@ -303,8 +308,8 @@ function upgrade(s) {
 }
 // Encounter lifecycle. A treating patient already owns a bed.
 
-function spawn(s, t) {
-    if (waiting(s).length >= 4)
+function spawn(s, t, free = false) {
+    if (waiting(s).length >= CONFIG.garden || !free && !inBowls(s))
         return;
     schedule(s, t);
     let pool = range(30).filter(i => eligible(s, i) && !s.list.some(e => e.id === i)), unknown = pool.filter(i => !s.seen.includes(i));
@@ -320,10 +325,62 @@ function spawn(s, t) {
     else if (unknown.length)
         s.pity++;
     s.list.push({ id, key: ++s.serial, phase: 0, step: 0, plan: range(1 + Math.floor(rand(s) * 6)).map(() => Math.floor(rand(s) * 6)), start: 0, end: 0, pose: 0, change: 0, bag: [] });
+    if (!free)
+        s.food.bowls[s.food.bowls.findIndex(n => n)]--;
+    // The first visit is always a patient, and a streak of healthy cats is capped.
+    if (!s.first && s.food.run < CONFIG.wellRun && rand(s) >= CONFIG.sick) {
+        s.food.run++;
+        Object.assign(s.list.at(-1), { well: true, stay: CONFIG.stay });
+    }
+    else
+        s.food.run = 0;
+}
+
+function fillBowl(s, j) {
+    if (!int(j, CONFIG.bowls - 1))
+        return 0;
+    const n = Math.min(CONFIG.bowl - s.food.bowls[j], s.food.stock);
+    s.food.bowls[j] += n;
+    s.food.stock -= n;
+    return n;
+}
+
+function buyFood(s, i) {
+    const pack = CONFIG.packs[i];
+    if (!pack || s.level < pack[2])
+        return false;
+    const price = i === 0 && s.food.first ? 0 : pack[1];
+    if (s.coins < price)
+        return false;
+    s.coins -= price;
+    if (i === 0)
+        s.food.first = false;
+    s.food.stock += pack[0];
+    return true;
+}
+// Safety net: with no food and no money the game must still go on.
+const broke = s => !s.food.first && !s.food.stock && !inBowls(s) && s.coins < CONFIG.packs[0][1];
+
+function giftFood(s, t) {
+    if (!broke(s) || t < s.food.gift)
+        return false;
+    s.food.stock += CONFIG.gift;
+    s.food.gift = t + CONFIG.giftEvery;
+    return true;
+}
+// One chance per visit, so petting can never repay the food.
+function pet(s, e) {
+    if (e.petted)
+        return 0;
+    e.petted = true;
+    if (rand(s) >= CONFIG.petOdds)
+        return 0;
+    s.coins += CONFIG.petCoins;
+    return CONFIG.petCoins;
 }
 
 function admit(s, e, t) {
-    if (!e || !s.list.includes(e) || e.phase || active(s).length >= capacity(s))
+    if (!e || !s.list.includes(e) || e.phase || e.well || active(s).length >= capacity(s))
         return false;
     e.phase = 1;
     s.list.splice(s.list.indexOf(e), 1);
@@ -361,18 +418,22 @@ function discharge(s, e, t) {
     return '+' + m + ' monete · +' + c + ' Cat Coin · +' + CONFIG.xp + ' XP';
 }
 
-function reconcile(s, t) {
+function reconcile(s, t, keep = 0) {
     t = Math.max(t, s.savedAt);
+    // Healthy cats only leave while someone is watching: no food is wasted with the page closed.
+    const elapsed = t - s.savedAt;
+    if (elapsed <= 5000)
+        s.list = s.list.filter(e => !e.well || e.key === keep || (e.stay = Math.max(0, e.stay - elapsed)) > 0);
     s.savedAt = t;
     for (let e of ward(s)) {
         if (e.end <= t)
             e.phase = 3;
         animate(s, e, t);
     }
-    for (let n = 0; n < 4 && waiting(s).length < 4 && s.next <= t; n++) {
+    for (let n = 0; n <= CONFIG.garden && s.next <= t; n++) {
         const before=s.list.length;
         spawn(s, s.next);
-        // No available identity: skip the entire offline backlog.
+        // No food, room or identity: skip the entire offline backlog.
         if(s.list.length===before){s.next=t+5000;break;}
     }
 }
@@ -401,6 +462,8 @@ function migrate(s) {
         s.opened = s.savedAt;
         s.milestones = [];
     }
+    if (s && s.food === undefined)
+        s.food = newFood();
     return s;
 }
 
@@ -413,11 +476,14 @@ function validate(s) {
     check(s.schemaVersion === 2 && ['savedAt', 'offset', 'coins', 'cc', 'xp', 'seed', 'serial', 'next', 'pity', 'level'].every(k => int(s[k])) && s.level >= 1 && s.level <= 10 && s.savedAt < 8e15 && s.savedAt - s.offset <= Date.now() + 365 * 24 * H && s.serial < 1e12 && s.coins < 1e13 && s.cc < 1e13 && s.xp < 1e13 && s.offset <= s.savedAt && s.next <= s.savedAt + 60000 && s.seed < 2 ** 32);
     check(['first', 'sound', 'music', 'debug'].every(k => typeof s[k] === 'boolean'));
     check(Array.isArray(s.seen) && s.seen.every(i => int(i, 29)) && new Set(s.seen).size === s.seen.length && Array.isArray(s.stats) && s.stats.length === 30 && s.stats.every(a => Array.isArray(a) && a.length === 2 && a.every(x => int(x)) && a[0] >= a[1]));
-    check(Array.isArray(s.list) && waiting(s).length <= 4 && active(s).length <= capacity(s) && ['id', 'key'].every(k => new Set(s.list.map(e => e[k])).size === s.list.length));
+    check(Array.isArray(s.list) && waiting(s).length <= CONFIG.garden && active(s).length <= capacity(s) && ['id', 'key'].every(k => new Set(s.list.map(e => e[k])).size === s.list.length));
     for (let e of s.list)
         check(s.seen.includes(e.id) && int(e.key, s.serial) && e.key > 0 && int(e.phase, 3) && Array.isArray(e.plan) && e.plan.length && e.plan.length <= 6 && e.plan.every(i => int(i, 5)) && int(e.step, e.plan.length) && (e.phase >= 2) === (e.step === e.plan.length) && (!e.phase ? !e.step : true) && int(e.start, s.savedAt) && int(e.end, s.savedAt + 8 * H) && (e.phase < 2 ? e.end === 0 && e.start === 0 : e.end >= e.start && (e.phase === 3) === (e.end <= s.savedAt) && e.end - e.start <= 8 * H));
     check(s.history.every((r,j)=>s.seen.includes(r.id)&&int(r.time,s.savedAt)&&
         (!j || r.time<=s.history[j-1].time)&&typeof r.punctual==='boolean'&&typeof r.debug==='boolean'));
+    const f = s.food;
+    check(f && Array.isArray(f.bowls) && f.bowls.length === CONFIG.bowls && f.bowls.every(n => int(n, CONFIG.bowl)) && int(f.stock, 1e9) && typeof f.first === 'boolean' && int(f.gift, s.savedAt + CONFIG.giftEvery) && int(f.run, CONFIG.wellRun));
+    check(s.list.every(e => (e.petted === undefined || e.petted === true) && (e.well === undefined ? e.stay === undefined : e.well === true && !e.phase && int(e.stay, CONFIG.stay))));
     validateExtras(s);
     return s;
 }
@@ -532,7 +598,7 @@ function symbol(phase){
         line('M-3-10v4M3-10v4')+rect(-8,-1,16,10,milk,2)+line('M-7 5L6 0'));
     return '';
 }
-function catArt(id,p=4,phase=0,happy=false,crown=false){
+function catArt(id,p=4,phase=0,happy=false,crown=false,gait=null){
     const doc=id===30, n=doc?3:traits[id], f=Math.floor(n/5), base=n%5;
     const c=['#f5d6a1','#625e61','#a9b5bd','#efa565','#fffdf4'][base],
         m=['#cd9768','#434047','#798895','#c57741','#ccaa86'][base],
@@ -651,6 +717,20 @@ function catArt(id,p=4,phase=0,happy=false,crown=false){
         a=tail('M68 80q26 10 22-9','M68 80l8 2')+line('M32 43C27 61 33 65 27 83Q29 88 40 86H66Q84 85 76 65Q70 50 49 43Z',c)+
             stripe(64,58)+patch(39,66)+line('M68 68Q52 60 54 80L49 85M38 66v18M48 69l-1 14')+paw(33,85)+paw(44,85)+face(38,37,'angle');
         break;
+    // Walking views. The gait supplies one animated path per leg, all tucked under the body.
+    case 17: // walking, side view
+        a=gait.sway(80,51)+tail('M79 52C93 49 97 37 90 24','M79 52l9-5')+'</g>'+
+            gait.legs(c)+gait.bob+line('M27 57Q29 46 45 46Q62 43 76 46Q87 50 85 62Q83 71 72 71Q55 75 40 72Q27 69 27 57Z',c)+
+            stripe(59,48)+line('M67 58Q79 56 81 66M38 60Q34 64 35 69')+furShadow('M33 68Q56 78 82 65Q80 71 70 71Q50 76 33 68')+face(25,45,'side')+'</g>';
+        break;
+    case 18: // walking towards the viewer
+        a=gait.sway(60,56)+tail('M60 56Q78 48 74 30','M60 56l8-5')+'</g>'+gait.legs(c)+gait.bob+
+            oval(50,61,18,15,c)+patch(50,66)+face(50,44)+'</g>';
+        break;
+    case 19: // walking away
+        a=gait.legs(c)+gait.bob+face(50,41,'back')+oval(50,60,18,16,c)+stripe(50,52)+'</g>'+
+            gait.sway(50,60)+tail('M50 60Q60 44 52 26','M50 60l5-9')+'</g>';
+        break;
     default: // seated front, Egidio in a coat
         a=tail('M62 80Q91 91 86 69','M62 80l9 1')+
             line(f===5?'M35 42Q5 90 46 88H60Q92 84 65 42Z':'M36 42Q37 52 28 68Q18 88 40 87H60Q81 89 72 68Q64 56 64 42Z',doc?milk:c)+
@@ -662,7 +742,7 @@ function catArt(id,p=4,phase=0,happy=false,crown=false){
     const zz=[0,2,3,5].includes(p)?wrap('doze',line('M14 37h6l-6 6h6M22 25h8l-8 8h8')):'';
     return '<g stroke="#53483f" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="--pause:-'+(id%7)+'.2s">'+
         shade(50,87,36,5)+a+zz+(happy?line('M11 22Q-2 10 6 10L11 13Q23 5 19 16Z',rose):'')+group(p===14?-42:p===12?6:0,
-            [23,21,24,12,2,23,13,16,12,1,14,16,-2,14,1,6,6][p],1,symbol(phase))+'</g>';
+            [23,21,24,12,2,23,13,16,12,1,14,16,-2,14,1,6,6,12,12,12][p],1,symbol(phase))+'</g>';
 }
 function portrait(i,p=4,phase=0) {return svg(catArt(i,p,phase));}
 
@@ -806,7 +886,7 @@ function furniture(slots) { return slots.map((i, j) => i < 0 ? '' : group([208, 
 const posX = (j, p) => 14 + 24 * (j % 4) + (p === 5 ? 4 : p === 8 ? -4 : 0), posY = (j, p) => 21 + 30 * Math.floor(j / 4) + (p === 7 ? 5 : 0);
 
 // Fixed anchor points use a common 900 × 520 viewBox. y is the contact with the floor.
-const gardenSpots=[[169,307],[452,261],[606,323],[282,439],[592,456],[815,282]];
+const gardenSpots=[[169,307],[452,261],[606,323],[282,439],[592,456],[815,282],[305,335],[425,484]]; // more places than cats, so a full garden still moves
 const beds=[[222,163],[656,154],[370,276],[794,267],[90,265],[506,165],
             [364,156],[645,270],[84,153],[518,281],[794,160],[232,271]];
 const playSpots=[[78,410],[218,479],[360,416],[515,476],[663,415],[813,492]];
@@ -1005,7 +1085,7 @@ function compose(){
         if(!a){
             if(!e.phase){
                 const garden=free(gardenSpots.length,'garden')[0];
-                const forms=[[1,4,15,16],[4,15,16],[2,3,6,0],[4,1,6],[5,1,2],[4,15,16]][garden];
+                const forms=gardenForms[garden];
                 assignments.set(e.key,{id:e.id,garden,form:mixArt(forms)[0]});
                 continue;
             }
@@ -1050,7 +1130,8 @@ function diorama(r,model,cats,photo=false){
     return svg(art,900,520).replace('<svg ','<svg class="diorama" ');
 }
 // Display-only layout. Album coordinates and session assignments stay unchanged.
-const tallGarden=[[135,490],[276,313],[374,596],[123,751],[378,842],[450,438]];
+const gardenForms=[[1,4,15,16],[4,15,16],[2,3,6,0],[4,1,6],[5,1,2],[4,15,16],[1,4,16],[1,4,16]];
+const tallGarden=[[135,490],[276,313],[374,596],[123,751],[378,842],[450,438],[262,440],[222,602]];
 const tallBeds=[[198,212],[440,328],[87,454],[327,452],[80,210],[441,206],
     [206,329],[452,457],[80,330],[326,203],[206,456],[325,328]];
 const tallPlay=[[90,648],[266,841],[270,683],[96,832],[450,650],[450,842]];
@@ -1126,13 +1207,134 @@ function viewportArt(cats){
         bg+=place(tall?[127,635]:[239,387],tall?182:153,catArt(30,4,0,mood===1));
         if(patient())bg+=group(tall?196:278,tall?590:343,.5,toolArt(patient().plan[patient().step]));
     }
-    cats.forEach((c,j)=>bg+=place(points[j],size,catArt(c.id,c.form,c.phase,c.reaction===2,c.pose===10)));
-    return svg(bg,w,h).replace('<svg ','<svg preserveAspectRatio="none" class="fullArt" ')+
+    const bowls=tall?tallBowls:bowlSpots, sack=tall?[52,690]:[186,415], unit=tall?1.1:1;
+    if(room===0)bowls.forEach((q,j)=>bg+=group(q[0],q[1],unit,bowlArt(s.food.bowls[j])));
+    if(room===1)bg+=group(sack[0],sack[1],tall?1.15:1,sackArt());
+    // A walk is replayed from its start time, so a repaint never restarts it.
+    cats.forEach((c,j)=>{
+        const gait=c.step&&gaitOf(c.step,Math.round(performance.now()-c.walked-c.step.start));
+        bg+=gait?gait.travel+place(points[j],size,walkingCat(c,gait))+'</g>':
+            place(points[j],size,catArt(c.id,c.form,c.phase,c.reaction===2,c.pose===10));
+    });
+    const spotButton=(a,v,label,x,y,bw,bh)=>'<button class="cat" data-a="'+a+'" data-v="'+v+'" aria-label="'+label+'" title="'+label+
+        '" style="left:'+100*x/w+'%;top:'+100*y/h+'%;width:'+100*bw/w+'%;height:'+100*bh/h+'%"></button>';
+    const extras=room===0?bowls.map((q,j)=>spotButton('bowl',j,'Ciotola '+(j+1)+' · '+s.food.bowls[j]+' porzioni su '+CONFIG.bowl,q[0],q[1]-10,66,70)).join(''):
+        room===1?spotButton('egidio',0,'Egidio · Croccantini',tall?105:220,tall?610:362,tall?210:170,tall?190:150):'';
+    return svg(bg,w,h).replace('<svg ','<svg preserveAspectRatio="none" class="fullArt" ')+extras+
         cats.map((c,j)=>{
-            const [x,y]=points[j],label=names[c.id]+' · '+moods[c.form]+[' · In attesa',' · In cura',' · In guarigione',' · Pronto'][c.phase];
+            const [x,y]=points[j],label=names[c.id]+' · '+moods[c.form]+[' · In giardino',' · In cura',' · In guarigione',' · Pronto'][c.phase];
             return '<button class="cat" data-a="cat" data-v="'+c.key+'" aria-label="'+label+'" title="'+label+
                 '" style="left:'+100*x/w+'%;top:'+100*(y-size*.32*Math.min(1,factor))/h+'%;width:'+size*100/w+'%;height:'+size*76/h+'%"></button>';
         }).join('');
+}
+
+// Kibble bowls and the walk between garden spots. Display only.
+const bowlSpots=[[392,388],[452,394],[512,388]], tallBowls=[[236,686],[304,692],[372,686]];
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+let nextWalk=0;
+// Scale of the drawings in the garden, so that steps match the distance covered on screen.
+function gardenView(){
+    const scene=$('scene'), ratio=scene.clientWidth/Math.max(1,scene.clientHeight), tall=ratio<.94;
+    const factor=Math.min(1.25,Math.max(.7,ratio*(tall?960/540:520/900))), size=tall?126:sceneSize(0);
+    return {spots:tall?tallGarden:gardenSpots,kx:Math.min(1,1/factor)*size/100,ky:Math.min(1,factor)*size/100};
+}
+// Steep routes are split: straight up or down the garden first, then sideways.
+// Lengths are in cat units (a cat is 100 wide). pace: units per second, step: ground covered by a planted paw.
+function walkRoute(c){
+    const {spots,kx,ky}=gardenView(), to=spots[c.garden], from=spots[c.from];
+    const x=(from[0]-to[0])/kx, y=(from[1]-to[1])/ky, steep=Math.abs(y)>.55*Math.abs(x);
+    const turn=!steep?null:Math.abs(x)<.35*Math.abs(y)?[0,0]:[x,Math.sign(y)*.3*Math.abs(x)];
+    const stops=!turn?[[x,y],[0,0]]:turn[0]?[[x,y],turn,[0,0]]:[[x,y],[0,0]];
+    let start=0;
+    return stops.slice(1).map((b,i)=>{
+        const a=stops[i], dx=b[0]-a[0], dy=b[1]-a[1], length=Math.hypot(dx,dy);
+        const side=!(turn&&i===0), pace=side?44:34, step=side?21:14, ease=Math.min(500,1000*length/pace);
+        const leg={a,b,dx,dy,length,ease,kx,ky,stride:step/.64,form:side?17:dy>0?18:19,right:side&&dx>0,start,time:1000*length/pace+ease};
+        start+=leg.time;
+        return leg;
+    });
+}
+function walkLeg(c){
+    if(c.from===undefined)return null;
+    const age=performance.now()-c.walked;
+    return walkRoute(c).find(leg=>age<leg.start+leg.time)||null;
+}
+// Distance covered after ms, with a gentle start and stop.
+function walked(leg,ms){
+    const {ease,time,length}=leg, v=length/(time-ease), t=Math.max(0,Math.min(time,ms));
+    return t<ease?v*t*t/2/ease:t>time-ease?length-v*(time-t)**2/2/ease:v*(t-ease/2);
+}
+// Every paw is planted at a fixed point of the garden and only moves while lifted.
+function gaitOf(leg,age){
+    const count=Math.max(8,Math.ceil(leg.time/50)), at=range(count+1).map(i=>walked(leg,leg.time*i/count));
+    const animate=(values,type)=>'<animate'+(type?'Transform attributeName="transform" type="'+type+'"':' attributeName="d"')+
+        ' dur="'+leg.time.toFixed(0)+'ms" begin="'+-age+'ms" fill="freeze" values="'+values.join(';')+'"/>';
+    const n=v=>v.toFixed(1), duty=.64, side=leg.form===17;
+    const ux=(leg.right?-1:1)*leg.dx/leg.length, uy=leg.dy/leg.length;
+    // Hip x, hip y, floor y, moment of the cycle. The far pair comes first.
+    const hips=side?[[70,62,85,.5],[42,62,85,.75],[76,62,87,0],[36,62,87,.25]]:
+        leg.form===18?[[42,62,82,0],[58,62,82,.5],[44,64,87,.25],[56,64,87,.75]]:
+        [[44,62,82,.25],[56,62,82,.75],[41,62,87,0],[59,62,87,.5]];
+    const bobbing=s=>Math.sin(4*Math.PI*s/leg.stride)*.7*Math.min(1,s/20,(leg.length-s)/20);
+    const paths=hips.map(([hx,hy,floor,offset])=>at.map(s=>{
+        const phase=s/leg.stride+offset, k=Math.floor(phase), f=phase-k;
+        const planted=j=>Math.max(0,Math.min(leg.length,(j+duty/2-offset)*leg.stride));
+        const p=planted(k), q=planted(k+1), w=f<duty?0:(f-duty)/(1-duty), u=w*w*(3-2*w);
+        const d=p+(q-p)*u-s, lift=Math.sin(Math.PI*w)*(side?6:5)*Math.min(1,(q-p)/leg.stride);
+        const x=hx+d*ux, y=floor+d*uy-lift, top=hy+bobbing(s);
+        if(!side)return 'M'+n(hx)+' '+n(top)+'L'+n((hx+x)/2)+' '+n((top+y)/2)+'L'+n(x)+' '+n(y)+'L'+n(x)+' '+n(y);
+        // Two bones bending backwards; they stretch a little rather than let a paw slip.
+        const span=Math.hypot(x-hx,y-top), bone=Math.max(13.2,span/2+.05), bend=Math.sqrt(bone*bone-span*span/4);
+        const kx=(hx+x)/2+bend*(y-top)/span, ky=(top+y)/2-bend*(x-hx)/span;
+        return 'M'+n(hx)+' '+n(top)+'L'+n(kx)+' '+n(ky)+'L'+n(x)+' '+n(y)+'L'+n(x-3.5)+' '+n(y+.4);
+    }));
+    return {
+        legs:color=>paths.map((v,j)=>['<g stroke-width="'+(side?9.6:11)+'">','<g stroke="'+color+'" stroke-width="'+(side?6.4:7.6)+'">'].map(g=>
+            g+'<path fill="none" d="'+v[0]+'">'+animate(v)+'</path></g>').join('')).join(''),
+        bob:'<g>'+animate(at.map(s=>'0 '+bobbing(s).toFixed(2)),'translate'),
+        sway:(x,y)=>'<g>'+animate(at.map(s=>n(6*Math.sin(2*Math.PI*s/leg.stride/1.5))+' '+x+' '+y),'rotate'),
+        travel:'<g>'+animate(at.map(s=>n((leg.a[0]+leg.dx*s/leg.length)*leg.kx)+' '+n((leg.a[1]+leg.dy*s/leg.length)*leg.ky)),'translate')
+    };
+}
+function walkingCat(c,gait){
+    const art=catArt(c.id,c.step.form,0,false,false,gait);
+    return c.step.right?'<g transform="translate(100 0) scale(-1 1)">'+art+'</g>':art;
+}
+function bowlArt(n){
+    return shade(0,3,31,8)+line('M-29-15H29L22 5H-22Z','#e2917f')+oval(0,-15,29,8,'#f7c9b8')+
+        flat(oval(0,-14,24,5.5,'#b9705f'))+
+        (n?flat(oval(0,-14-n*.6,12+n*2.2,3+n*.8,'#a9713f'))+flat(range(n*3).map(i=>
+            oval((i*7%23-11)*(.5+n*.1),-15-n*.7+(i*5%7-3)*.5,2.6,2,i%2?'#d79a5c':'#c4854a')).join('')):'')+
+        pawPrint(0,-3,.42,'#fbe3d8');
+}
+function sackArt(){
+    return shade(0,2,26,7)+line('M-22 0Q-27-28-19-52H19Q27-28 22 0Z','#d79b63')+rect(-21,-60,42,11,'#efc48d',4)+
+        rect(-15,-39,30,25,paper,5)+pawPrint(0,-25,.6,'#b9705f');
+}
+// Cats walk around the bowls, never through them.
+function clearRoute(c){
+    const {spots,kx,ky}=gardenView(), end=spots[c.garden], [x0,x1,y0,y1]=spots===tallGarden?[160,450,662,716]:[315,592,368,408];
+    return walkRoute(c).every(leg=>range(21).every(i=>{
+        const x=end[0]+(leg.a[0]+leg.dx*i/20)*kx, y=end[1]+(leg.a[1]+leg.dy*i/20)*ky;
+        return x<x0||x>x1||y<y0||y>y1;
+    }));
+}
+function wander(){
+    const t=performance.now();
+    if(t<nextWalk)return;
+    nextWalk=t+5000+Math.random()*5000;
+    const cats=waiting(s).filter(e=>!(page==='cat'&&id===e.key)&&!beingPetted(e));
+    if(room!==0||calm.matches||!cats.length)return;
+    const a=assignments.get(cats[Math.floor(Math.random()*cats.length)].key);
+    const taken=[...assignments.values()].map(b=>b.garden);
+    const distance=g=>Math.hypot(gardenSpots[g][0]-gardenSpots[a.garden][0],gardenSpots[g][1]-gardenSpots[a.garden][1]);
+    const options=range(gardenSpots.length).filter(g=>!taken.includes(g)&&clearRoute({from:a.garden,garden:g})).sort((x,y)=>distance(x)-distance(y)).slice(0,3);
+    if(!options.length||walkLeg(a))return;
+    a.from=a.garden;
+    a.garden=options[Math.floor(Math.random()*options.length)];
+    a.walked=t;
+    a.form=mixArt(gardenForms[a.garden])[0];
+    for(const leg of walkRoute(a))setTimeout(paintScene,leg.start+leg.time+20);
 }
 
 let previousArt='';
@@ -1140,18 +1342,26 @@ function paintScene(){
     const scene=$('scene'), patients=room===0?waiting(s):room===1?[patient()].filter(Boolean):ward(s);
     const cats=room===2?wardLayout(patients):patients.map(e=>{
         const spot=assignments.get(e.key);
-        return {id:e.id,garden:spot.garden,form:room===1?1:spot.form,reaction:beingPetted(e)?2:0};
+        return {id:e.id,garden:spot.garden,from:spot.from,walked:spot.walked,form:room===1?1:spot.form,reaction:beingPetted(e)?2:0};
     });
-    cats.forEach((c,j)=>{c.phase=patients[j].phase;c.key=patients[j].key});
+    cats.forEach((c,j)=>{c.phase=patients[j].phase;c.key=patients[j].key;c.step=room===0?walkLeg(c):null});
     const advice=room===1&&patient()?cures[patient().plan[patient().step]]:'Ti aspetto!';
-    const signature=JSON.stringify([room,cats,s.level,s.slots,advice,mood,scene.clientWidth,scene.clientHeight]);
+    const signature=JSON.stringify([room,cats,s.food.bowls,s.level,s.slots,advice,mood,scene.clientWidth,scene.clientHeight]);
     if(previousArt===signature)return;
     previousArt=signature;
     scene.className=['garden','consult','ward'][room];
-    const focused=scene.contains(document.activeElement)?document.activeElement.dataset.v:null;
+    const focused=scene.contains(document.activeElement)?document.activeElement.dataset:null;
     scene.setAttribute('aria-label',rooms[room]+' · Scorri o usa le frecce per cambiare stanza');
     scene.innerHTML=viewportArt(cats);
-    if(focused)scene.querySelector('[data-v="'+focused+'"]')?.focus({preventScroll:true});
+    for(const c of cats)if(c.step){
+        // The touch area follows the cat.
+        const {step}=c, area=scene.querySelector('[data-a="cat"][data-v="'+c.key+'"]'), k=scene.querySelector('svg.fullArt').viewBox.baseVal;
+        area.animate(range(13).map(i=>{
+            const q=walked(step,step.time*i/12)/step.length;
+            return {transform:'translate(calc(-50% + '+(step.a[0]+step.dx*q)*step.kx*scene.clientWidth/k.width+'px),calc(-50% + '+(step.a[1]+step.dy*q)*step.ky*scene.clientHeight/k.height+'px))'};
+        }),{duration:step.time,delay:c.walked+step.start-performance.now(),fill:'both'});
+    }
+    if(focused)scene.querySelector('[data-a="'+focused.a+'"][data-v="'+focused.v+'"]')?.focus({preventScroll:true});
 }
 
 function wallet(n){
@@ -1167,7 +1377,7 @@ function wallet(n){
 function menuView(){
     const count=ward(s).length;
     const link=(a,icon,title,off=false)=>btn(a,svg(icon,30,30)+title,0,'',off);
-    return '<b>Cat Clinic</b><small>Livello '+s.level+' · '+s.xp+' XP · '+active(s).length+'/'+capacity(s)+' posti</small>'+
+    return '<b>Cat Clinic · V3</b><small>Livello '+s.level+' · '+s.xp+' XP · '+active(s).length+'/'+capacity(s)+' posti</small>'+
         '<div class="links">'+
         link('shop',rect(5,11,20,16,honey,2)+line('M3 12L6 4H24L27 12Q24 18 19 13Q15 18 11 13Q6 18 3 12Z',rose),'Negozio')+
         link('book',rect(4,3,22,25,sage,4)+pawPrint(15,16,.6,milk),'Cattomatic · '+s.seen.length+'/30')+
@@ -1206,7 +1416,7 @@ function clinicTip(e,w,n){
     if(room===1&&e)return 'Egidio suggerisce '+cures[e.plan[e.step]]+'. Le cure sono gratuite.';
     if(room===0&&active(s).length>=capacity(s))return n?'La clinica è piena. In degenza puoi dimettere i gatti pronti.':
         e?'Tutti i posti sono riservati. Completa le cure in corso.':'Tutti i posti sono occupati. Controlla i tempi in degenza.';
-    if(room===0&&!waiting(s).length)return 'I pazienti arrivano da soli. Puoi visitare le altre stanze.';
+    if(room===0&&!waiting(s).length)return 'I gatti arrivano quando c’è cibo nelle ciotole.';
     if(room===1&&w.length)return 'Le cure sono terminate. Puoi visitare la degenza.';
     return 'Tocca un gatto in accettazione per prenderlo in carico.'+(s.first?' Il primo ricovero dura solo 30 secondi.':'');
 }
@@ -1219,13 +1429,15 @@ function draw(refresh = true) {
     paintScene();
     put('panel',room===1&&e?'<span class="note">'+names[e.id]+' · '+e.step+'/'+e.plan.length+' · Egidio suggerisce '+cures[e.plan[e.step]]+'</span>'+
         row(cures.map((_,i)=>btn('tool',tools(i),i,e.plan[e.step]===i?'suggested':'')).join('')):'');
-    const tip=msg || (room===0?'Tocca un gatto · Scorri per cambiare stanza':room===1&&!e?'Scorri a destra per accogliere un gatto':room===2&&!w.length?'Qui riposeranno i pazienti.':'');
+    const hungry=room===0&&!inBowls(s);
+    const tip=msg || (hungry?(s.food.stock?'Ciotole vuote · Toccale per riempirle':'Ciotole vuote · Egidio ha i croccantini, in Cura'):
+        room===0?'Tocca un gatto per scoprire come sta':room===1&&!e?'Tocca Egidio per i croccantini':room===2&&!w.length?'Qui riposeranno i pazienti.':'');
     if(tip!==lastTip){lastTip=tip;tipUntil=Date.now()+4200}
     $('hint').className=room===0?'welcome':'';
-    $('hint').textContent=Date.now()<tipUntil?tip:'';
+    $('hint').textContent=Date.now()<tipUntil||hungry?tip:'';
 
     $('status').classList.toggle('warning',!!saveWarning);
-    if (page && (refresh || page === 'cat' || page==='rounds'||page==='menu'))
+    if (page && (refresh || page === 'cat' || page==='rounds'||page==='menu'||page==='egidio'))
         show();
 }
 let lastSave = 0, lastTip='',tipUntil=0;
@@ -1243,9 +1455,24 @@ function roundsView(){
             return btn('cat',portrait(e.id,assignments.get(e.key)?.form??4,e.phase)+'<span>'+names[e.id]+'<small>'+label+'</small></span>',e.key,ready?'go':'');
         }).join('')+'</div>';
 }
+function egidioView(){
+    const f=s.food, wait=f.gift-s.savedAt;
+    const packs=CONFIG.packs.map(([n,price,level],i)=>{
+        const free=i===0&&f.first, locked=s.level<level;
+        return btn('food',(i?'Sacco':'Pacco')+' · '+n+' porzioni<br>'+(free?'Il primo è gratis':(locked?'Liv. '+level+' · ':'')+price+' monete'),
+            i,'go',locked||!free&&s.coins<price);
+    }).join('');
+    return '<b>Egidio</b><div style="width:84px;margin:auto">'+svg(catArt(30,4,0,true))+'</div>'+
+        '<p>«I gatti seguono il profumo dei croccantini! Comprali da me e mettili nelle ciotole in Accettazione. Ogni gatto che arriva mangia una porzione, e senza cibo non arriva nessuno.»</p>'+
+        '<p>In dispensa <strong>'+f.stock+'</strong> · Nelle ciotole <strong>'+inBowls(s)+'/'+CONFIG.bowls*CONFIG.bowl+'</strong> · Hai '+s.coins+' monete</p>'+row(packs)+
+        (broke(s)?wait<=0?'<p>«Sei al verde? Ci penso io.»</p>'+row(btn('gift','Accetta '+CONFIG.gift+' porzioni in regalo',0,'go')):
+            '<p>«Il prossimo regalo fra <span id="giftTime">'+clock(wait)+'</span>.»</p>':'')+
+        row(btn('toBowls','Vai alle ciotole'));
+}
 function guideView(){
     return '<b>La guida di Egidio</b><div class="guide">'+
-        '<h3>1 · Accogli</h3><p>Tocca un gatto in giardino e scegli Prendi in carico. Un letto viene riservato subito. In attesa possono esserci quattro gatti.</p>'+
+        '<h3>1 · Accogli</h3><p>Tocca Egidio in Cura per comprare i croccantini, poi tocca le ciotole in Accettazione per riempirle. Ogni gatto che arriva mangia una porzione: più gatti arrivano, prima il cibo finisce. In giardino ne stanno al massimo sei.</p>'+
+        '<p>Non tutti stanno male: tocca un gatto per scoprirlo. Se ha bisogno di cure scegli Prendi in carico e un letto viene riservato subito. I gatti sani dopo un po’ se ne vanno, ma contano nel Cattomatic. Le carezze ogni tanto fanno trovare qualche moneta.</p>'+
         '<h3>2 · Cura</h3><p>Segui il suggerimento verde sullo strumento. Non consumi monete e puoi riprovare. Dopo l’ultima cura il paziente va in degenza.</p>'+
         '<h3>3 · Fotografa e saluta</h3><p>Il primo ricovero dura 30 secondi. I successivi durano 4 o 8 ore, anche a pagina chiusa. Il cerotto indica il recupero e la zampina verde indica che il gatto è pronto. Puoi tenere 200 foto.</p>'+
         '<p>Ogni dimissione vale 100 monete e 10 XP. Entro 24 ore dalla guarigione ricevi altre 25 monete e 1 Cat Coin. Se arrivi dopo, il gatto resta in salute.</p>'+
@@ -1262,12 +1489,12 @@ function show() {
         const happy=beingPetted(e), spot=assignments.get(e.key);
         const form=e.phase===1?1:spot.form;
         const picture=svg(catArt(e.id,form,0,happy,e.phase>=2&&e.pose===10));
-        const greeting=s.stats[e.id][1]?'Bentornato, '+names[e.id]+'!':'In attesa';
-        const activity=happy?'Fa le fusa…':e.phase===0?greeting:e.phase===1?'In cura':moods[form];
+        const greeting=s.stats[e.id][1]?'Bentornato, '+names[e.id]+'!':'';
+        const activity=happy?(affection.coins?'Fa le fusa… e ti porta '+affection.coins+' monete!':'Fa le fusa…'):e.phase===0?(s.stats[e.id][1]?greeting+' ':'')+(e.well?'Sta benissimo! È qui per uno spuntino e qualche coccola.':'Ha bisogno di cure · '+symptoms[e.plan[0]]):e.phase===1?'In cura':moods[form];
 
         body='<b>'+names[e.id]+'</b>'+btn('pet',picture+'Accarezza',e.key,happy?'pet active':'pet')+
             '<div class="petHint" role="status">'+activity+'</div>';
-        if(e.phase===0)body+=row(btn('accept',full?'Posti esauriti · libera un letto':'Prendi in carico',id,'go',full));
+        if(e.phase===0)body+=e.well?'':row(btn('accept',full?'Posti esauriti · libera un letto':'Prendi in carico',id,'go',full));
         if(e.phase>=2){
             const [coins,cc]=reward(e,s.savedAt);
             body+= e.phase===2?'Guarigione fra <span id="remaining">'+clock(e.end-s.savedAt)+'</span>'+
@@ -1280,6 +1507,7 @@ function show() {
     else if(page==='menu')body=menuView();
     else if(page==='rounds')body=roundsView();
     else if(page==='guide')body=guideView();
+    else if(page==='egidio')body=egidioView();
     else if (page === 'settings')
         body = '<b>Opzioni</b>'+btn('guide','Guida di Egidio') + (saveWarning ? '<p role="alert">'+saveWarning+'</p>'+btn('retry','Riprova salvataggio') : '') + '<p>Le cure sono gratuite. Un giorno clinico dura 4 ore. Dimetti entro 24 ore dalla guarigione per il bonus.</p>' + preferences() + row(btn('export', 'Esporta JSON')+(locked&&stored?btn('original','Scarica dati originali'):'') + btn('import', 'Importa JSON') + (DEBUG_ENABLED ? btn('debug', 'Debug') : ''));
     else if (page === 'debug')
@@ -1603,7 +1831,7 @@ function debug(i, e, t) {
     else if (i === 4)
         s.xp += 100;
     else if (i === 5)
-        spawn(s, t);
+        spawn(s, t, true);
     else if (i === 6) {
         s.level = 10;
         s.seen = range(30);
@@ -1620,7 +1848,7 @@ function unlock() { s.inventory = range(catalog.length); s.xp = Math.max(s.xp, C
 
 function act(a, v) {
     let t = now();
-    reconcile(s, t);
+    reconcile(s, t, page === 'cat' ? id : 0);
     let e = s.list.find(x => x.key === v);
     msg = '';
     mood = 0;
@@ -1628,7 +1856,18 @@ function act(a, v) {
     if(a==='menu'){page='menu';modal.scrollTop=0;}
     else if(a==='pet' && e && page==='cat' && v===id) {
         if(!beingPetted(e)||affection.until-t<2000)sound('purr');
-        affection={key:e.key,until:t+4000};
+        const coins=pet(s,e);
+        if(coins)sound('buy');
+        affection={key:e.key,until:t+4000,coins:coins||(beingPetted(e)?affection.coins:0)};
+    }
+    else if(a==='egidio'){page=a;modal.scrollTop=0;sound('meow');}
+    else if(a==='food'&&buyFood(s,v)||a==='gift'&&giftFood(s,t))sound('buy');
+    else if(a==='toBowls'){closePage();room=0;}
+    else if(a==='bowl'){
+        const n=fillBowl(s,v);
+        if(n)sound('care');
+        msg=n?'Ciotola riempita · Ti restano '+s.food.stock+' porzioni':
+            s.food.bowls[v]===CONFIG.bowl?'Questa ciotola è già piena.':'Hai finito i croccantini. Egidio li vende in Cura.';
     }
     else if (a === 'retry') { save(); }
     else if(a==='quickMusic'||a==='music'){
@@ -1764,7 +2003,7 @@ function tick(force = false) {
     const signature = () => s.list.map(e => [e.phase,e.change].join()).join();
     const count = s.seen.length, prior = signature();
     const readyBefore=ward(s).filter(e=>e.phase===3).length;
-    reconcile(s, now());
+    reconcile(s, now(), page === 'cat' ? id : 0);
     if(ward(s).filter(e=>e.phase===3).length>readyBefore){
         msg='Un paziente è pronto! Apri la degenza e tocca la zampina verde.';
         sound('care');
@@ -1778,6 +2017,7 @@ function tick(force = false) {
     lastSave = s.savedAt;
     }
     compose();
+    wander();
     draw(force);
 }
 window.addEventListener('pagehide', () => { reconcile(s, now()); save(); });
