@@ -15,13 +15,20 @@ I valori vivono in `CONFIG` e `catalog`, dentro `index.html`. Le prove sono in `
 
 Oltre le 24 ore dalla guarigione resta la ricompensa base. La finestra è `CONFIG.window`. Il primo ricovero, quello di prova, dura 30 secondi.
 
+## Arrivi senza cibo
+
+- Un paziente ogni 5-8 minuti (`CONFIG.wild`), anche a pagina chiusa, fino a 4 pazienti in giardino. Non consuma crocchette.
+- Se in giardino ci sono meno di 2 gatti (`CONFIG.company`) arrivano ospiti sani. Non danno monete, Cat Coin o XP.
+
 ## Crocchette
+
+Gli arrivi con il cibo si sommano a quelli spontanei. Metà sono pazienti.
 
 | Tipo | Prezzo a porzione | Un arrivo ogni | Confezioni |
 |---|---|---|---|
 | Basic | gratis | 180-300 s | senza limiti |
-| Premium | 5 | 90-150 s | 10 a 50, 50 a 250 |
-| Deluxe | 15 | 90-150 s | 10 a 150, 50 a 750 |
+| Premium | 5 | 60-120 s | 10 a 50, 50 a 250 |
+| Deluxe | 15 | 60-120 s | 10 a 150, 50 a 750 |
 
 Tre ciotole da 5 porzioni. La prima confezione da 10 Premium è gratis, come nella V3. Se nessun gatto può arrivare, la porzione non si consuma.
 
@@ -36,13 +43,13 @@ Partenza con 300 monete.
 | 3 | 700 | 12 | 6 |
 | 4 | 1.200 | 25 | 7 |
 | 5 | 2.000 | 45 | 8 |
-| 6 | 3.000 | 75 | 9 |
-| 7 | 4.500 | 120 | 10 |
-| 8 | 6.500 | 180 | 11 |
-| 9 | 9.500 | 260 | 12 |
-| 10 | 14.000 | 370 | 12 |
+| 6 | 3.000 | 90 | 9 |
+| 7 | 4.500 | 165 | 10 |
+| 8 | 6.500 | 270 | 11 |
+| 9 | 9.500 | 400 | 12 |
+| 10 | 14.000 | 600 | 12 |
 
-I Cat Coin dei livelli 7-10 sono più alti della proposta iniziale (110, 160, 230, 320): vedi il rapporto.
+I Cat Coin dei livelli 6-10 sono più alti della proposta iniziale (75, 110, 160, 230, 320): vedi il rapporto.
 
 ## Negozio
 

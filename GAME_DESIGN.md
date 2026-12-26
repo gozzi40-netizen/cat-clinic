@@ -2,7 +2,7 @@
 
 ## Il giro di gioco
 
-1. **Accettazione.** Si riempiono le tre ciotole. Ogni gatto che arriva mangia una porzione. Con le ciotole vuote non arriva nessuno.
+1. **Accettazione.** In giardino ci sono sempre almeno due gatti. Ogni 5-8 minuti può arrivare un paziente anche senza cibo. Riempiendo le tre ciotole ne arrivano di più: ognuno di loro mangia una porzione.
 2. **Cura.** Si segue il suggerimento sullo strumento. Le sei cure sono gratuite e senza scorte.
 3. **Degenza.** Il recupero parte alla fine delle cure e continua a pagina chiusa. Nessun gatto muore o peggiora.
 4. **Dimissione.** È sempre manuale. Un gatto guarito aspetta quanto serve.
@@ -10,9 +10,11 @@
 ## Gatti
 
 - 30 gatti con un'identità sola: lo stesso gatto non è mai presente due volte.
-- Circa metà di chi arriva sta male. Si scopre solo aprendo la sua scheda, che elenca tutti i sintomi.
+- Circa metà di chi arriva per il cibo sta male. Chi arriva spontaneamente è sempre un paziente. Lo stato si scopre solo aprendo la sua scheda, che elenca tutti i sintomi.
 - Le cure corrispondono ai sintomi e non si ripetono nello stesso ricovero.
 - In giardino ci sono 4 posti per pazienti e 2 per gatti in visita. I sani restano 90 secondi, non pagano e contano nel Cattomatic.
+- Gli ospiti sono gatti sani che tengono compagnia quando il giardino si svuota. Restano 4-8 minuti, non portano monete e lasciano il posto a chi arriva per il cibo. Di norma sono gatti già scoperti.
+- Ogni gatto ha un posto e una posa suoi, uguali dopo un aggiornamento della pagina. In giardino fa una breve passeggiata al massimo una volta al minuto.
 - Una carezza ogni tanto fa trovare 5 monete. Non dà mai Cat Coin.
 - Ogni gatto dal numero 13 in poi arriva solo con l'oggetto che gli piace in uso. Un oggetto della stessa famiglia vale come l'originale.
 - Dopo 20 arrivi senza scoperte, il prossimo gatto possibile è nuovo.
@@ -20,11 +22,11 @@
 
 ## Crocchette
 
-Basic è gratis e senza limiti, ma i gatti arrivano più lentamente. Premium ha il ritmo normale. Deluxe ha lo stesso ritmo e fa vedere più spesso i gatti rari compatibili con gli oggetti in uso. Premium e Deluxe si comprano da Egidio, in Cura. Cambiando il tipo in una ciotola, le porzioni pagate tornano in dispensa.
+Il cibo aumenta gli arrivi, non li abilita. Basic è gratis e senza limiti, ma i gatti arrivano più lentamente. Premium ha il ritmo normale. Deluxe ha lo stesso ritmo e fa vedere più spesso i gatti rari compatibili con gli oggetti in uso. Premium e Deluxe si comprano da Egidio, in Cura. Cambiando il tipo in una ciotola, le porzioni pagate tornano in dispensa.
 
 ## A pagina chiusa
 
-I ricoveri avanzano. Arrivano solo i gatti per cui c'è posto e cibo, al massimo fino a riempire il giardino. Non avvengono cure, dimissioni o visite di gatti sani.
+I ricoveri avanzano. Arrivano pazienti spontanei fino a 4 e, se c'è cibo, i gatti attirati dalle ciotole, al massimo fino a riempire il giardino. Non avvengono cure, dimissioni o visite di gatti sani.
 
 ## Progressione
 

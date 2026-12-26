@@ -11,7 +11,7 @@ function engine() {
     const shuffleAt = at('function shuffle(a, r)');
     return new Function('const H = 3600000;' + lines.slice(at('const int = ')).slice(0, 1) + '\n' + lines.slice(shuffleAt, shuffleAt + 4).join('\n') + '\n' +
         lines.slice(at('const CONFIG = {') - 1, at('// Persistence and validation')).join('\n') +
-        '\nreturn { CONFIG, catalog, fresh, rand, spawn, admit, treat, discharge, reconcile, buy, upgrade, equip, allowed, capacity, waiting, active, ward, pet, fillBowl, buyFood, packPrice, inBowls, family, likes };')();
+        '\nreturn { CONFIG, catalog, fresh, rand, spawn, admit, treat, discharge, reconcile, buy, upgrade, equip, allowed, capacity, waiting, active, ward, patientsIn, pet, fillBowl, buyFood, packPrice, inBowls, family, likes };')();
 }
 
 const PROFILES = {
@@ -28,6 +28,7 @@ const SCENARIOS = [
     { name: 'irregolare · finestra 12 h', profile: 'irregolare', window: 12 },
     { name: 'assenze · finestra 12 h', profile: 'assenze', window: 12 },
     ...['basic', 'premium', 'deluxe'].map(food => ({ name: 'regolare · solo ' + food, profile: 'regolare', food })),
+    ...['occasionale', 'regolare', 'assiduo'].map(profile => ({ name: profile + ' · senza cibo', profile, food: 'nessuna' })),
     { name: 'occasionale · solo basic', profile: 'occasionale', food: 'basic' },
     { name: 'occasionale · solo deluxe', profile: 'occasionale', food: 'deluxe' },
     ...['spende tutto', 'negozio', 'ampliamenti', 'collezione'].map(plan => ({ name: 'regolare · ' + plan, profile: 'regolare', plan })),
@@ -40,7 +41,7 @@ function play(E, sc, seed, days) {
     // Player choices use their own generator, so that they never touch the game's one.
     let r = (seed ^ 0x9e3779b9) >>> 0;
     const rnd = () => { r = (r + 0x6d2b79f5) >>> 0; let x = Math.imul(r ^ r >>> 15, 1 | r); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; };
-    const s = E.fresh(0, seed), log = { earned: 0, petted: 0, cc: 0, spent: 0, ccSpent: 0, food: 0, cured: 0, punctual: 0, late: 0, items: 0, maxStay: 0, minutes: 0, stuck: 0, idle: 0, minCoins: s.coins };
+    const s = E.fresh(0, seed), log = { earned: 0, petted: 0, cc: 0, spent: 0, ccSpent: 0, food: 0, cured: 0, curedWild: 0, earnedWild: 0, minGarden: 9, punctual: 0, late: 0, items: 0, maxStay: 0, minutes: 0, stuck: 0, idle: 0, minCoins: s.coins };
     const levels = [0], out = [];
     const pay = (key, before, ccBefore = s.cc) => { log[key] += before - s.coins; log.ccSpent += ccBefore - s.cc; log.minCoins = Math.min(log.minCoins, s.coins, s.cc); };
     const nextLevel = () => CONFIG.levels[s.level];
@@ -73,6 +74,7 @@ function play(E, sc, seed, days) {
         }
     }
     function feed() {
+        if (sc.food === 'nessuna') return;
         const rare = s.seen.length < 30 && s.slots.some(missing);
         for (let j = 0; j < CONFIG.bowls; j++) {
             if (s.food.bowls[j][1] >= 3) continue;
@@ -103,19 +105,19 @@ function play(E, sc, seed, days) {
                     const c = s.coins, cc = s.cc;
                     log.maxStay = Math.max(log.maxStay, e.end - e.start);
                     E.discharge(s, e, t);
-                    log.earned += s.coins - c; log.cc += s.cc - cc; s.cc > cc ? log.punctual++ : log.late++;
+                    log.earned += s.coins - c; if (e.wild) log.earnedWild += s.coins - c; log.cc += s.cc - cc; s.cc > cc ? log.punctual++ : log.late++;
                     shop(); busy = 5;
                 } else if (e = s.list.find(e => e.phase === 1)) {
                     while (e.phase === 1) { E.treat(s, e, e.plan[e.step], t); busy += 3; }
-                    log.cured++;
-                } else if (e = s.list.find(e => !e.phase && !e.petted)) {
+                    log.cured++; if (e.wild) log.curedWild++;
+                } else if (e = s.list.find(e => !e.phase && !e.petted && !e.guest)) {
                     const c = s.coins; E.pet(s, e); log.petted += s.coins - c; busy = 4;
                 } else if ((e = s.list.find(e => !e.phase && !e.well)) && E.admit(s, e)) busy = 3;
-                else if (E.inBowls(s) < 6) { feed(); busy = 4; }
+                else if (sc.food !== 'nessuna' && E.inBowls(s) < 6) { feed(); busy = 4; }
                 // Nothing to do: wait for the next event, in steps that the game treats as watched time.
                 const next = busy ? t + busy * S : s.list.some(e => e.well) ? t + 5 * S :
-                    Math.max(t + S, Math.min(s.next, end, ...s.list.filter(e => e.phase === 2).map(e => e.end)));
-                for (; t < next;) { t = Math.min(next, t + (s.list.some(e => e.well) ? 5 * S : next - t)); E.reconcile(s, Math.floor(t)); }
+                    Math.max(t + S, Math.min(s.next, s.wild, end, ...s.list.filter(e => e.phase === 2).map(e => e.end)));
+                for (; t < next;) { t = Math.min(next, t + (s.list.some(e => e.well) ? 5 * S : next - t)); E.reconcile(s, Math.floor(t)); log.minGarden = Math.min(log.minGarden, E.waiting(s).length); }
                 t = Math.floor(t);
             }
             log.minutes += (t - started) / MIN;
@@ -160,7 +162,7 @@ if (!isMainThread && workerData?.sim) {
         worker.on('message', x => {
             results.push(x);
             const c = x.checks.at(-1), l = q => x.levels[q - 2].day[1];
-            console.log(x.name.padEnd(34), 'L2', l(2)?.toFixed(1), 'L5', l(5)?.toFixed(1), 'L10 p10/50/90', x.levels[8].day.map(v => Number.isFinite(v) ? v.toFixed(0) : '-').join('/'), '| liv', c.level[1], 'gatti', c.seen[1], 'ogg', c.items[1], 'saldo', c.coins[1], 'cc', c.ccLeft[1], 'curati', c.cured[1], 'tardi', c.late[1], 'cibo', c.food[1], 'negozio g.', x.shopDay[1], 'gatti g.', x.catsDay[1], 'min', c.minCoins[0], 'max degenza', c.maxStay[2] / MIN, 'fermi', c.stuck[2], 'bloccate', x.blocked);
+            console.log(x.name.padEnd(34), 'L2', l(2)?.toFixed(1), 'L5', l(5)?.toFixed(1), 'L10 p10/50/90', x.levels[8].day.map(v => Number.isFinite(v) ? v.toFixed(0) : '-').join('/'), '| liv', c.level[1], 'gatti', c.seen[1], 'ogg', c.items[1], 'saldo', c.coins[1], 'cc', c.ccLeft[1], 'curati', c.cured[1], 'spontanei', c.curedWild[1], 'min giardino', c.minGarden[0], 'tardi', c.late[1], 'cibo', c.food[1], 'negozio g.', x.shopDay[1], 'gatti g.', x.catsDay[1], 'min', c.minCoins[0], 'max degenza', c.maxStay[2] / MIN, 'fermi', c.stuck[2], 'bloccate', x.blocked);
             give();
         });
         worker.on('error', e => { throw e; });

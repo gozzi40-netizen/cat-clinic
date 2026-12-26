@@ -245,24 +245,30 @@ const CONFIG = {
     // Discharge: base + perCure for each treatment; bonus and one Cat Coin inside the punctuality window.
     base: 15, perCure: 15, bonus: 15, window: 24 * H, xp: 10,
     // Garden: separate places for patients and healthy visitors. stay: how long a visitor remains.
+    // company: cats always in the garden, food or not. Guests fill the gap and remain for guestStay.
+    company: 2, guestStay: [240000, 480000],
+    // Spontaneous patients, in seconds between arrivals. They need no food.
+    wild: [300, 480],
     patients: 4, visitors: 2, sick: .5, stay: 90000, petOdds: .2, petCoins: 5,
     // Food kinds 0 Basic, 1 Premium, 2 Deluxe. every: seconds between arrivals. weights: by rarity.
     bowls: 3, bowl: 5,
     foods: [
         { name: 'Basic', price: 0, every: [180, 300], weights: [10, 5, 2, 1] },
-        { name: 'Premium', price: 5, every: [90, 150], weights: [10, 5, 2, 1] },
-        { name: 'Deluxe', price: 15, every: [90, 150], weights: [5, 5, 4, 3] }],
+        { name: 'Premium', price: 5, every: [60, 120], weights: [10, 5, 2, 1] },
+        { name: 'Deluxe', price: 15, every: [60, 120], weights: [5, 5, 4, 3] }],
     // [kind, portions]; the price is portions × price of the kind.
     packs: [[1, 10], [1, 50], [2, 10], [2, 50]],
     // Arrivals without a discovery before a new cat is guaranteed.
     pity: 20,
     // Monete, Cat Coin, beds.
-    levels: [[0, 0, 4], [300, 5, 5], [700, 12, 6], [1200, 25, 7], [2000, 45, 8], [3000, 75, 9], [4500, 120, 10], [6500, 180, 11], [9500, 260, 12], [14000, 370, 12]] };
+    levels: [[0, 0, 4], [300, 5, 5], [700, 12, 6], [1200, 25, 7], [2000, 45, 8], [3000, 90, 9], [4500, 165, 10], [6500, 270, 11], [9500, 400, 12], [14000, 600, 12]] };
 const names = 'Filippo Luna Nocciola Milo Pina Romeo Nebbia Biscotto Oliva Pepe Moka Sushi Nuvola Tigro Zelda Briciola Pongo Iris Arturo Nina Pixel Mirtillo Zenzero Cleo Gigi Tofu Dante Perla Yuki Galileo'.split(' ');
 const cures = ['Fasciatura', 'Medicina', 'Disinfettante', 'Reidratazione', 'Spazzola', 'Collirio'], symptoms = ['zampina', 'malessere', 'graffio', 'disidratazione', 'pelo', 'occhietti'], rooms = ['Accettazione', 'Cura', 'Degenza'];
 const range = n => Array.from({ length: n }, (_, i) => i), tier = i => i < 12 ? 0 : i < 22 ? 1 : i < 28 ? 2 : 3;
 const capacity = s => CONFIG.levels[s.level - 1][2], waiting = s => s.list.filter(e => e.phase === 0), active = s => s.list.filter(e => e.phase), ward = s => s.list.filter(e => e.phase >= 2);
-const patientsIn = s => waiting(s).filter(e => !e.well).length, visitorsIn = s => waiting(s).filter(e => e.well).length;
+const patientsIn = s => waiting(s).filter(e => !e.well).length, guestsIn = s => waiting(s).filter(e => e.guest);
+// Guests are not counted: they leave their place to a visitor attracted by food.
+const visitorsIn = s => waiting(s).filter(e => e.well && !e.guest).length;
 const gardenSize = CONFIG.patients + CONFIG.visitors;
 // Each bowl is [kind, portions]. stock holds Premium and Deluxe; Basic is free and unlimited.
 const inBowls = s => s.food.bowls.reduce((a, b) => a + b[1], 0);
@@ -271,15 +277,19 @@ const newFood = () => ({ bowls: range(CONFIG.bowls).map(() => [0, 0]), stock: [0
 // State and deterministic random stream
 
 function fresh(t, seed) {
-    let s = { schemaVersion: 3, history: [], opened: t, milestones: [], savedAt: t, offset: 0, coins: CONFIG.start, cc: 0, xp: 0, level: 1, seed, serial: 0, next: t, pity: 0, list: [], seen: [], stats: range(30).map(() => [0, 0]), inventory: [0, 1], slots: [0, 1, -1, -1, -1, -1], album: [], music: true, sound: true, debug: false, first: true, food: newFood() };
+    let s = { schemaVersion: 4, history: [], opened: t, milestones: [], savedAt: t, offset: 0, coins: CONFIG.start, cc: 0, xp: 0, level: 1, seed, serial: 0, next: t, wild: t, pity: 0, list: [], seen: [], stats: range(30).map(() => [0, 0]), inventory: [0, 1], slots: [0, 1, -1, -1, -1, -1], album: [], music: true, sound: true, debug: false, first: true, food: newFood() };
     for (let i = 0; i < 3; i++)
-        spawn(s, t, true);
+        spawn(s, t, 'free');
+    scheduleWild(s, t);
     return s;
 }
 
 function rand(s) { s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0; return s.seed / 4294967296; }
 
-function schedule(s, t) { const [a, b] = CONFIG.foods[servedBowl(s)?.[0] ?? 0].every; s.next = t + Math.floor(1000 * (a + (b - a) * rand(s))); }
+const within = (s, [a, b]) => Math.floor(1000 * (a + (b - a) * rand(s)));
+// Two saved clocks: next for the arrivals attracted by food, wild for the spontaneous ones.
+function schedule(s, t) { s.next = t + within(s, CONFIG.foods[servedBowl(s)?.[0] ?? 0].every); }
+function scheduleWild(s, t) { s.wild = t + within(s, CONFIG.wild); }
 // SKU order is permanent. Fields: label, level, price, category, Cat Coin, family.
 // The family is the original object whose cats and play pose a variant shares.
 const catalog = [
@@ -335,10 +345,14 @@ function upgrade(s) {
 // Encounter lifecycle. A treating patient already owns a bed.
 
 // Returns the new cat, or nothing. A failed attempt never uses food.
-// free: no food needed (first cats, Debug). sick: forces a patient.
-function spawn(s, t, free = false, sick = s.first || rand(s) < CONFIG.sick) {
-    const bowl = servedBowl(s), kind = free ? 0 : bowl?.[0];
-    if (!free && !bowl || waiting(s).length >= gardenSize || (sick ? patientsIn(s) >= CONFIG.patients : visitorsIn(s) >= CONFIG.visitors))
+// source: 'food' uses a portion; 'wild' (spontaneous) and 'free' (first cats, Debug) do not.
+function spawn(s, t, source, sick = s.first || rand(s) < CONFIG.sick, keep = 0) {
+    const fed = source === 'food', bowl = servedBowl(s), kind = fed ? bowl?.[0] : 0;
+    if (fed && !bowl || (sick ? patientsIn(s) >= CONFIG.patients : visitorsIn(s) >= CONFIG.visitors))
+        return;
+    // Six places in all: when the visitors' ones are taken, a guest goes home.
+    const leaving = !sick && visitorsIn(s) + guestsIn(s).length >= CONFIG.visitors ? guestsIn(s).find(e => e.key !== keep) : undefined;
+    if (!leaving && (waiting(s).length >= gardenSize || !sick && visitorsIn(s) + guestsIn(s).length >= CONFIG.visitors))
         return;
     let pool = range(30).filter(i => eligible(s, i, kind) && !s.list.some(e => e.id === i)), unknown = pool.filter(i => !s.seen.includes(i));
     if (!pool.length)
@@ -352,17 +366,36 @@ function spawn(s, t, free = false, sick = s.first || rand(s) < CONFIG.sick) {
     }
     else if (unknown.length)
         s.pity++;
+    if (leaving)
+        s.list.splice(s.list.indexOf(leaving), 1);
+    if (fed)
+        bowl[1]--;
+    return arrive(s, id, sick ? source === 'wild' ? { wild: true } : {} : { well: true, stay: CONFIG.stay });
+}
+
+function arrive(s, id, extra) {
     // One treatment for each ailment of the cat, never the same twice.
     const plan = shuffle(range(cures.length), () => rand(s)).slice(0, 1 + Math.floor(rand(s) * cures.length));
-    const e = { id, key: ++s.serial, phase: 0, step: 0, plan, start: 0, end: 0, pose: 0, change: 0, bag: [] };
-    if (!sick)
-        Object.assign(e, { well: true, stay: CONFIG.stay });
+    const e = { id, key: ++s.serial, phase: 0, step: 0, plan, start: 0, end: 0, pose: 0, change: 0, bag: [], ...extra };
     s.list.push(e);
-    if (!free)
-        bowl[1]--;
     return e;
 }
-const gardenFull = s => waiting(s).length >= gardenSize || patientsIn(s) >= CONFIG.patients && visitorsIn(s) >= CONFIG.visitors;
+
+// The garden is never empty: healthy guests keep it alive without food.
+// They bring no coins and prefer to be cats already discovered. left: cats that have just gone.
+function keepCompany(s, left = []) {
+    while (waiting(s).length < CONFIG.company) {
+        const away = range(30).filter(i => i !== FINAL_CAT && !s.list.some(e => e.id === i)), known = away.filter(i => s.seen.includes(i));
+        const fresher = a => { const b = a.filter(i => !left.includes(i)); return b.length ? b : a; };
+        const pool = [known.filter(i => eligible(s, i)), known, away.filter(i => eligible(s, i)), away].find(a => a.length);
+        const choice = fresher(pool), id = choice[Math.floor(rand(s) * choice.length)];
+        if (!s.seen.includes(id))
+            s.seen.push(id);
+        const [a, b] = CONFIG.guestStay;
+        arrive(s, id, { well: true, guest: true, stay: a + Math.floor((b - a) * rand(s)) });
+    }
+}
+const gardenFull = s => patientsIn(s) >= CONFIG.patients && visitorsIn(s) >= CONFIG.visitors;
 
 // Puts one kind of food in a bowl. Paid food already there goes back to the pantry.
 function fillBowl(s, j, kind) {
@@ -398,9 +431,9 @@ function buyFood(s, i) {
     s.food.stock[CONFIG.packs[i][0] - 1] += CONFIG.packs[i][1];
     return true;
 }
-// One chance per visit, so petting can never repay the food.
+// One chance per visit, so petting can never repay the food. Guests come without limits, so they never bring coins.
 function pet(s, e) {
-    if (e.petted)
+    if (e.petted || e.guest)
         return 0;
     e.petted = true;
     if (rand(s) >= CONFIG.petOdds)
@@ -415,6 +448,7 @@ function admit(s, e) {
     e.phase = 1;
     s.list.splice(s.list.indexOf(e), 1);
     s.list.push(e);
+    keepCompany(s);
     return true;
 }
 
@@ -451,7 +485,7 @@ function discharge(s, e, t) {
 function reconcile(s, t, keep = 0) {
     t = Math.max(t, s.savedAt);
     // Healthy cats only leave while someone is watching: no food is wasted with the page closed.
-    const elapsed = t - s.savedAt;
+    const elapsed = t - s.savedAt, before = waiting(s).map(e => e.id);
     if (elapsed <= 5000)
         s.list = s.list.filter(e => !e.well || e.key === keep || (e.stay = Math.max(0, e.stay - elapsed)) > 0);
     s.savedAt = t;
@@ -461,14 +495,25 @@ function reconcile(s, t, keep = 0) {
         animate(s, e, t);
     }
     // Offline arrivals follow the same pace and stop at the free places: no endless backlog.
-    for (let n = 0; s.next <= t; n++) {
-        if (n > 3000 || gardenFull(s) || !inBowls(s)) {
-            schedule(s, t);
+    for (let n = 0; n <= 3000; n++) {
+        const fed = inBowls(s) && !gardenFull(s) ? s.next : Infinity, wild = patientsIn(s) < CONFIG.patients ? s.wild : Infinity;
+        if (Math.min(fed, wild) > t)
             break;
+        if (wild <= fed) {
+            spawn(s, wild, 'wild', true);
+            scheduleWild(s, wild);
         }
-        spawn(s, s.next);
-        schedule(s, s.next);
+        else {
+            spawn(s, fed, 'food', undefined, keep);
+            schedule(s, fed);
+        }
     }
+    // A clock that found no place or no food starts again from now.
+    if (s.next <= t)
+        schedule(s, t);
+    if (s.wild <= t)
+        scheduleWild(s, t);
+    keepCompany(s, before);
 }
 
 // Legacy pose clock remains independent from the V2 staging. It also awards the rare crown.
@@ -515,6 +560,12 @@ function migrate(s) {
         }
         s.schemaVersion = 3;
     }
+    if (s?.schemaVersion === 3) {
+        // Spontaneous arrivals start from the last save.
+        check(int(s.savedAt) && int(s.seed));
+        scheduleWild(s, s.savedAt);
+        s.schemaVersion = 4;
+    }
     return s;
 }
 
@@ -524,7 +575,7 @@ function validate(s) {
     check(Array.isArray(s.history)&&s.history.length<=50);
     check(int(s.opened, s.savedAt) && Array.isArray(s.milestones) && s.milestones.every((x, j) => int(x, 1) && s.milestones.indexOf(x) === j));
     check(JSON.stringify(s).length <= 1000000);
-    check(s.schemaVersion === 3 && ['savedAt', 'offset', 'coins', 'cc', 'xp', 'seed', 'serial', 'next', 'pity', 'level'].every(k => int(s[k])) && s.level >= 1 && s.level <= 10 && s.savedAt < 8e15 && s.savedAt - s.offset <= Date.now() + 365 * 24 * H && s.serial < 1e12 && s.coins < 1e13 && s.cc < 1e13 && s.xp < 1e13 && s.offset <= s.savedAt && s.next <= s.savedAt + 600000 && s.seed < 2 ** 32);
+    check(s.schemaVersion === 4 && ['savedAt', 'offset', 'coins', 'cc', 'xp', 'seed', 'serial', 'next', 'wild', 'pity', 'level'].every(k => int(s[k])) && s.level >= 1 && s.level <= 10 && s.savedAt < 8e15 && s.savedAt - s.offset <= Date.now() + 365 * 24 * H && s.serial < 1e12 && s.coins < 1e13 && s.cc < 1e13 && s.xp < 1e13 && s.offset <= s.savedAt && s.next <= s.savedAt + 600000 && s.wild <= s.savedAt + 600000 && s.seed < 2 ** 32);
     check(['first', 'sound', 'music', 'debug'].every(k => typeof s[k] === 'boolean'));
     check(Array.isArray(s.seen) && s.seen.every(i => int(i, 29)) && new Set(s.seen).size === s.seen.length && Array.isArray(s.stats) && s.stats.length === 30 && s.stats.every(a => Array.isArray(a) && a.length === 2 && a.every(x => int(x)) && a[0] >= a[1]));
     check(Array.isArray(s.list) && waiting(s).length <= gardenSize && active(s).length <= capacity(s) && ['id', 'key'].every(k => new Set(s.list.map(e => e[k])).size === s.list.length));
@@ -534,7 +585,7 @@ function validate(s) {
         (!j || r.time<=s.history[j-1].time)&&typeof r.punctual==='boolean'&&(r.coins===undefined||int(r.coins,1000))&&typeof r.debug==='boolean'));
     const f = s.food;
     check(f && Array.isArray(f.bowls) && f.bowls.length === CONFIG.bowls && f.bowls.every(b => Array.isArray(b) && b.length === 2 && int(b[0], CONFIG.foods.length - 1) && int(b[1], CONFIG.bowl)) && Array.isArray(f.stock) && f.stock.length === CONFIG.foods.length - 1 && f.stock.every(n => int(n, 1e9)) && typeof f.first === 'boolean');
-    check(s.list.every(e => (e.petted === undefined || e.petted === true) && (e.well === undefined ? e.stay === undefined : e.well === true && !e.phase && int(e.stay, CONFIG.stay))));
+    check(s.list.every(e => (e.petted === undefined || e.petted === true) && (e.well === undefined ? e.stay === undefined : e.well === true && !e.phase && int(e.stay, e.guest ? CONFIG.guestStay[1] : CONFIG.stay)) && (e.guest === undefined || e.guest === true && e.well) && (e.wild === undefined || e.wild === true && !e.well)));
     validateExtras(s);
     return s;
 }
@@ -1162,13 +1213,14 @@ function compose(){
     const used=field=>new Set([...assignments.values()].map(a=>a[field]));
     const free=(n,field)=>mixArt(range(n).filter(x=>!used(field).has(x)));
     const pending=s.list.filter(e=>!assignments.has(e.key)||(e.phase>=2&&!assignments.get(e.key).settled));
-    for(const e of mixArt(pending)){
+    // In the garden a cat's own key decides its place and pose, so that a refresh does not move it.
+    for(const e of [...pending.filter(e=>!e.phase),...mixArt(pending.filter(e=>e.phase))]){
         let a=assignments.get(e.key);
         if(!a){
             if(!e.phase){
-                const garden=free(gardenSpots.length,'garden')[0];
-                const forms=gardenForms[garden];
-                assignments.set(e.key,{id:e.id,garden,form:mixArt(forms)[0]});
+                const own={seed:Math.imul(e.key,2654435761)>>>0}, taken=used('garden');
+                const garden=shuffle(range(gardenSpots.length),()=>rand(own)).find(g=>!taken.has(g));
+                assignments.set(e.key,{id:e.id,garden,form:shuffle(gardenForms[garden].slice(),()=>rand(own))[0],walked:performance.now()});
                 continue;
             }
             const rest=mixArt([...restPoses,restPoses[e.id%restPoses.length]])[0];
@@ -1436,8 +1488,9 @@ function clearRoute(c){
 function wander(){
     const t=performance.now();
     if(t<nextWalk)return;
-    nextWalk=t+5000+Math.random()*5000;
-    const cats=(room===0?waiting(s):room===2?ward(s):[]).filter(e=>!(page==='cat'&&id===e.key)&&!beingPetted(e));
+    // Garden cats keep their places: one short walk now and then, never twice within a minute.
+    nextWalk=t+(room===0?20000+Math.random()*10000:5000+Math.random()*5000);
+    const cats=(room===0?waiting(s):room===2?ward(s):[]).filter(e=>!(page==='cat'&&id===e.key)&&!beingPetted(e)&&!(room===0&&t-(assignments.get(e.key)?.walked??0)<60000));
     if(calm.matches||!cats.length)return;
     const a=assignments.get(cats[Math.floor(Math.random()*cats.length)].key);
     if(walkLeg(a)||!(room===0?strollGarden(a):strollWard(a)))return;
@@ -1570,7 +1623,7 @@ function draw(refresh = true) {
     put('panel',room===1&&e?'<span class="note">'+names[e.id]+' · '+e.step+'/'+e.plan.length+' · Egidio suggerisce '+cures[e.plan[e.step]]+'</span>'+
         row(cures.map((_,i)=>btn('tool',tools(i),i,e.plan[e.step]===i?'suggested':'')).join('')):'');
     const hungry=room===0&&!inBowls(s);
-    const tip=msg || (hungry?'Ciotole vuote · Toccale per riempirle':
+    const tip=msg || (hungry?'Riempi le ciotole per avere più gatti':
         room===0?'Tocca un gatto per scoprire come sta':room===1&&!e?'Tocca Egidio per i croccantini':room===2&&!w.length?'Qui riposeranno i pazienti.':'');
     if(tip!==lastTip){lastTip=tip;tipUntil=Date.now()+4200}
     $('hint').className=room===0?'welcome':'';
@@ -1595,8 +1648,8 @@ function roundsView(){
             return btn('cat',portrait(e.id,assignments.get(e.key)?.form??4,e.phase)+'<span>'+names[e.id]+'<small>'+label+'</small></span>',e.key,ready?'go':'');
         }).join('')+'</div>';
 }
-const every=k=>{const [a,b]=CONFIG.foods[k].every;return Math.round((a+b)/120)};
-const foodNotes=['Gratis e senza limiti. Un gatto ogni '+every(0)+' minuti circa.','Un gatto ogni '+every(1)+' minuti circa.','Come Premium, ma i gatti rari si fanno vedere più spesso.'];
+const every=k=>CONFIG.foods[k].every.map(n=>n/60).join('-');
+const foodNotes=['Gratis e senza limiti. In più, un gatto ogni '+every(0)+' minuti.','In più, un gatto ogni '+every(1)+' minuti.','Come Premium, ma i gatti rari si fanno vedere più spesso.'];
 function egidioView(){
     const f=s.food, packs=k=>CONFIG.packs.map(([kind,n],i)=>{
         if(kind!==k)return '';
@@ -1604,7 +1657,7 @@ function egidioView(){
         return btn('food',n+' porzioni<br>'+(price?price+' monete':'Il primo è gratis'),i,'go',s.coins<price);
     }).join('');
     return '<b>Egidio</b><div style="width:84px;margin:auto">'+svg(catArt(30,4,0,true))+'</div>'+
-        '<p>«I gatti seguono il profumo dei croccantini! Ogni gatto che arriva mangia una porzione. Con le ciotole vuote non arriva nessuno, ma le Basic sono sempre gratis.»</p>'+
+        '<p>«I gatti seguono il profumo dei croccantini! Qualcuno passa comunque, ma con le ciotole piene ne arrivano molti di più. Chi viene per i croccantini mangia una porzione. Le Basic sono sempre gratis.»</p>'+
         '<p>Nelle ciotole <strong>'+inBowls(s)+'/'+CONFIG.bowls*CONFIG.bowl+'</strong> · Hai '+s.coins+' monete</p>'+
         CONFIG.foods.map((food,k)=>'<p><strong>'+food.name+'</strong>'+(k?' · in dispensa '+f.stock[k-1]:'')+'<br><small>'+foodNotes[k]+'</small></p>'+(k?row(packs(k)):'')).join('')+
         row(btn('toBowls','Vai alle ciotole'));
@@ -1620,7 +1673,7 @@ function bowlView(){
 const healMinutes=CONFIG.heal/60000;
 function guideView(){
     return '<b>La guida di Egidio</b><div class="guide">'+
-        '<h3>1 · Accogli</h3><p>Tocca le ciotole in Accettazione per riempirle. Le crocchette Basic sono gratis; Premium e Deluxe si comprano da Egidio, in Cura. Ogni gatto che arriva mangia una porzione. In giardino c’è posto per quattro pazienti e due gatti in visita.</p>'+
+        '<h3>1 · Accogli</h3><p>Tocca le ciotole in Accettazione per riempirle. Le crocchette Basic sono gratis; Premium e Deluxe si comprano da Egidio, in Cura. Anche senza cibo ci sono sempre almeno due gatti e ogni '+CONFIG.wild.map(n=>n/60).join('-')+' minuti può arrivare un paziente. Con il cibo ne arrivano di più: ognuno di loro mangia una porzione. In giardino c’è posto per quattro pazienti e due gatti in visita.</p>'+
         '<p>Non tutti stanno male: tocca un gatto per scoprirlo. Se ha bisogno di cure scegli Prendi in carico e un letto viene riservato subito. I gatti sani dopo un po’ se ne vanno, ma contano nel Cattomatic. Le carezze ogni tanto fanno trovare qualche moneta.</p>'+
         '<h3>2 · Cura</h3><p>Segui il suggerimento verde sullo strumento. Le cure sono gratuite e puoi riprovare. Dopo l’ultima cura il paziente va in degenza.</p>'+
         '<h3>3 · Fotografa e saluta</h3><p>Il primo ricovero dura 30 secondi. Gli altri durano '+healMinutes+' minuti per ogni cura, al massimo '+healMinutes*cures.length+', anche a pagina chiusa. Il cerotto indica il recupero e la zampina verde indica che il gatto è pronto. Puoi tenere 200 foto.</p>'+
@@ -1639,7 +1692,7 @@ function show() {
         const form=e.phase===1?1:spot.form;
         const picture=svg(catArt(e.id,form,0,happy,e.phase>=2&&e.pose===10));
         const greeting=s.stats[e.id][1]?'Bentornato, '+names[e.id]+'!':'';
-        const activity=happy?(affection.coins?'Fa le fusa… e ti porta '+affection.coins+' monete!':'Fa le fusa…'):e.phase===0?(s.stats[e.id][1]?greeting+' ':'')+(e.well?'Sta benissimo! È qui per uno spuntino e qualche coccola.':'Ha bisogno di cure · '+[...new Set(e.plan)].map(i=>symptoms[i]).join(', ')):e.phase===1?'In cura':moods[form];
+        const activity=happy?(affection.coins?'Fa le fusa… e ti porta '+affection.coins+' monete!':'Fa le fusa…'):e.phase===0?(s.stats[e.id][1]?greeting+' ':'')+(e.guest?'Sta benissimo! È qui solo per qualche coccola.':e.well?'Sta benissimo! È qui per uno spuntino e qualche coccola.':'Ha bisogno di cure · '+[...new Set(e.plan)].map(i=>symptoms[i]).join(', ')):e.phase===1?'In cura':moods[form];
 
         body='<b>'+names[e.id]+'</b>'+btn('pet',picture+'Accarezza',e.key,happy?'pet active':'pet')+
             '<div class="petHint" role="status">'+activity+'</div>';
@@ -1958,7 +2011,7 @@ const skip = ms => () => { s.offset += ms; };
 const debugTools = [
     ['+5 minuti', skip(5 * 60000)], ['+15 minuti', skip(15 * 60000)], ['+30 minuti', skip(30 * 60000)], ['+4 ore', skip(4 * H)], ['+12 ore', skip(12 * H)], ['+24 ore', skip(24 * H)],
     ['+1000 monete', () => { s.coins += 1000; }], ['+10 Cat Coin', () => { s.cc += 10; }], ['+100 XP', () => { s.xp += 100; }],
-    ['Genera paziente', t => { spawn(s, t, true, true); }], ['Genera visitatore', t => { spawn(s, t, true, false); }],
+    ['Genera paziente', t => { spawn(s, t, 'free', true); }], ['Genera visitatore', t => { spawn(s, t, 'free', false); }],
     ['Guarisci tutti', t => ward(s).forEach(e => healNow(e, t))],
     ['Sblocca tutto', () => { s.level = 10; s.seen = range(30); s.inventory = range(catalog.length); }],
     ['Timer', debugTimers], ['Ispeziona', () => debugText(JSON.stringify({ CONFIG, s }, null, 2))], ['Reset', debugReset]];
@@ -1978,8 +2031,9 @@ function debugText(text) {
 }
 function debugTimers() {
     const left = ms => ms > 0 ? clock(ms) : 'ora', t = s.savedAt;
-    debugText(['Prossimo arrivo: ' + (!inBowls(s) ? 'ciotole vuote' : gardenFull(s) ? 'giardino pieno' : left(s.next - t)),
-        'Pazienti in giardino: ' + patientsIn(s) + '/' + CONFIG.patients + ' · Visitatori: ' + visitorsIn(s) + '/' + CONFIG.visitors,
+    debugText(['Prossimo arrivo con il cibo: ' + (!inBowls(s) ? 'ciotole vuote' : gardenFull(s) ? 'giardino pieno' : left(s.next - t)),
+        'Prossimo arrivo spontaneo: ' + (patientsIn(s) >= CONFIG.patients ? 'posti pazienti pieni' : left(s.wild - t)),
+        'Pazienti in giardino: ' + patientsIn(s) + '/' + CONFIG.patients + ' · Visitatori: ' + visitorsIn(s) + '/' + CONFIG.visitors + ' · Ospiti: ' + guestsIn(s).length,
         ...waiting(s).filter(e => e.well).map(e => names[e.id] + ' · in visita ancora ' + clock(e.stay)),
         ...ward(s).map(e => names[e.id] + ' · ' + e.plan.length + (e.plan.length === 1 ? ' cura · ' : ' cure · ') + clock(e.end - e.start) + ' totali · ' +
             (e.phase === 3 ? 'pronto, ' + (e.end + CONFIG.window < t ? 'bonus scaduto' : 'bonus per ' + left(e.end + CONFIG.window - t)) : 'guarigione fra ' + left(e.end - t)))].join('\n'));
