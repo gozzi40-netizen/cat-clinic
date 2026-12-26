@@ -2,9 +2,8 @@
 
 ## Stato al 26 dicembre 2026
 
-- **Online:** V3, su GitHub Pages da `main`.
-- **V4 (economia e gioco):** pronta e provata in locale. **Non pubblicata:** serve l'autorizzazione esplicita.
-- Punto di ripristino: tag locale `checkpoint-pre-v4`, uguale alla V3 online.
+- **Online:** V4 (economia e gioco), su GitHub Pages da `main`, pubblicata con l'autorizzazione esplicita.
+- Punto di ripristino: commit `6d30999` di `main`, l'ultima V3.
 
 ## Fatto nella V4
 
