@@ -1,0 +1,1577 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#faf1df">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cat Clinic">
+<meta name="description" content="Accogli, cura e fotografa 30 gatti nella tua clinica. Gioca direttamente dal browser.">
+<title>Cat Clinic</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8eedc;color:#503b36;font:16px/1.35 ui-rounded,'Trebuchet MS',sans-serif;text-align:center}
+main{max-width:920px;margin:auto;padding:8px}
+header,nav,.row{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:6px auto}
+button,select{font:inherit;font-weight:bold;color:inherit;background:#fffaf0;border:2px solid #704f43;border-radius:16px;padding:6px 12px;min-height:44px;min-width:44px;box-shadow:0 3px #714f4330;cursor:pointer}
+button:hover,.on{background:#ffcf91}
+button:active{transform:translateY(2px)}
+.go{background:#a7dfbd}
+button:disabled{opacity:.65;cursor:default}
+b{font-size:20px}
+dialog{border:3px solid #715345;border-radius:24px;color:inherit;background:#fff6e6;width:min(620px,96%);padding:14px;max-height:90dvh}
+dialog::backdrop{background:#432f3366}
+svg{display:block;width:100%;stroke:#573f38;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#scene{position:relative;border-radius:24px;overflow:hidden;border:3px solid #704f43;touch-action:pan-y}
+.cat{position:absolute;background:transparent;border:0;box-shadow:none;padding:0;width:19%;transform:translate(-50%,-50%)}
+.cat:hover{background:#fff5}
+#hint{margin:10px auto;font-weight:bold}
+pre{text-align:left;overflow:auto}
+small{display:block}
+#status{color:#8e391d}
+
+@media(max-width:600px){body{font-size:14px}
+button{padding:5px 8px}
+b{font-size:17px}
+}
+
+
+body{background:radial-gradient(#e9d8bd 1px,transparent 1px) 0 0/18px 18px,#faf1df}
+header b{font-size:26px;letter-spacing:-1px;color:#854631}
+#scene{box-shadow:0 6px #dcc2a2;background:#fae3c2}
+#panel{margin-top:14px}
+.cat:active{transform:translate(-50%,-50%)}
+.cat svg{overflow:visible}
+
+.ward .cat{width:14%}
+.tool{display:block;width:46px;margin:auto}
+.bubble{position:absolute;top:6%;left:5%;padding:8px 14px;border:2px solid;border-radius:20px;background:#fffaf0;font-weight:bold}
+.bubble:after{content:"";position:absolute;bottom:-10px;left:45%;background:#fffaf0;width:16px;height:16px;transform:rotate(45deg);border:solid;border-width:0 2px 2px 0}
+
+@media(max-width:600px){#scene>svg{height:268px}
+.ward .cat{width:19%}
+.cat{width:23%}
+nav{gap:3px}
+nav button{padding:3px;font-size:13px}
+#panel .row button{width:31%;font-size:12px;padding:3px}
+.bubble{font-size:12px;left:2%}
+.tool{width:34px}
+}
+
+
+.bubble{z-index:2;pointer-events:none}
+#scene .cat{background:transparent;box-shadow:none;width:11%;height:16%;min-width:44px;min-height:44px;border-radius:45%;padding:0}
+#scene .cat:hover,#scene .cat:focus-visible{outline:2px dashed #76554199;outline-offset:1px}
+#scene>svg.diorama{height:auto;aspect-ratio:900/520}
+svg.diorama{stroke:#715b4b;stroke-width:1.55}
+@media(min-width:700px) and (max-height:500px){#scene{width:min(100%,125dvh);justify-self:center}}
+@media(min-width:900px) and (min-height:501px){#scene{max-width:clamp(620px,calc((100vh - 244px)*1.73),900px);margin:auto}}
+@media(max-width:600px){.consult .bubble{font-size:11px;top:3%;left:3%;padding:4px 8px}}
+@media(prefers-reduced-motion:no-preference){
+ #scene .blink{animation:blink 7s var(--pause) infinite}
+ #scene .tip{transform-box:fill-box;transform-origin:20% 75%;animation:tip 9s var(--pause) infinite}
+ #scene .doze{animation:doze 4s var(--pause) infinite}
+ @keyframes blink{0%,95%,98%,100%{opacity:1}96%,97%{opacity:0}}
+ @keyframes tip{0%,76%,90%,100%{transform:none}81%{transform:rotate(6deg)}86%{transform:rotate(-3deg)}}
+ @keyframes doze{0%{opacity:0;transform:translateY(3px)}45%{opacity:1}100%{opacity:0;transform:translateY(-5px)}}
+}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:7px;margin:12px auto}
+.grid button{font-size:14px;min-width:0;padding:6px}
+.store{padding:10px 0;border-top:1px dashed #b78f73}
+.snap{position:relative;overflow:hidden;border-radius:12px}
+.snap span{position:absolute;width:14%;transform:translate(-50%,-50%)}
+.snap span svg{overflow:visible}
+.ghost{filter:brightness(.38);opacity:.6}
+dialog{overscroll-behavior:contain}
+header .row{margin:0}
+dialog b{display:block;margin:6px}
+dialog button{margin:2px}
+dialog .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(min-width:550px){dialog .grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media(max-width:600px){header b{font-size:19px}
+header{font-size:13px}
+header button{font-size:12px;padding:4px}
+header .row{gap:4px}
+}
+
+.snap *{animation:none!important}.snap svg:not(.diorama){stroke-width:2.6}
+dialog .photos{grid-template-columns:repeat(2,minmax(0,1fr))}
+.photos button{font-size:12px}
+.photos .snap{margin-bottom:5px}
+@media(min-width:550px){dialog .photos{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:700px) and (max-height:500px){
+ main{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:6px;padding:4px;font-size:13px}
+ header{grid-column:1/-1;margin:0;gap:4px}
+ header b{font-size:18px}
+ header button,nav button{padding:4px;font-size:12px}
+ nav{grid-column:2;grid-row:2;margin:0;gap:3px}
+ #scene{grid-column:1;grid-row:2/5;align-self:start}
+ #scene>svg{height:clamp(230px,72dvh,310px)}
+ #panel{grid-column:2;margin:0}
+ #panel .row{display:grid;grid-template-columns:repeat(3,1fr);margin:4px 0}
+ #panel button{padding:2px;font-size:12px}
+ #panel button:only-child{grid-column:1/-1}
+ .tool{width:30px}
+ #hint{grid-column:2;margin:0}
+ #status{grid-column:1/-1}
+}
+.pet{display:block;width:144px;margin:6px auto 10px;background:#ffeacb;border-color:#deb284;font-size:14px}
+.pet svg{width:108px;overflow:visible;margin:auto}
+.pet.active{background:#ffdfdc;border-color:#d97c78}
+.petHint{margin:6px 0 12px;min-height:22px}
+
+:focus-visible{outline:3px solid #126451;outline-offset:2px}
+dialog{max-height:90vh;max-height:90dvh;scrollbar-color:#c69f80 #fff6e6}
+dialog .exit{position:sticky;bottom:-14px;padding:7px;background:#fff6e6;border-top:1px solid #dec8ac;z-index:2;margin:8px -10px -12px}
+dialog .exit button{min-width:120px}
+.clinicList{display:grid;gap:6px;margin:12px auto}
+.clinicList button,.record{display:flex;text-align:left;align-items:center;gap:10px;padding:7px 10px}
+.clinicList svg,.record svg{width:50px;flex-shrink:0}
+.clinicList small,.record small{font-weight:normal}
+.record{border-top:1px dashed #caa477}
+.guide{text-align:left;padding:0 10px}
+.guide h3{margin:12px 0 2px;color:#78482e}
+.guide p{margin:0 0 12px}
+.progress{height:10px;background:#eadbc5;border-radius:20px;overflow:hidden;margin:6px auto;width:80%}
+.progress span{display:block;height:100%;background:#519e82}
+#status{color:#705447}
+#status.warning{background:#ffe0cc;padding:8px;font-weight:bold}
+#panel .wardMenu{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:7px 0}
+#panel .wardMenu button{width:auto;padding:6px 12px}
+#panel .suggested{background:#d5f0d7;border-color:#42765b}
+#hint{min-height:1.35em}
+@media(max-width:600px){.grid button{overflow-wrap:anywhere}dialog{padding:10px}dialog .exit{bottom:-10px;margin-bottom:-9px}#panel .wardMenu button{font-size:13px}}
+
+.shopCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.shopCards .store{border:1px solid #d5b896;border-radius:16px;background:#fffaf0;padding:8px 4px;overflow-wrap:anywhere;scroll-margin:10px}
+.shopCards .store.chosen{border:2px solid #478364;background:#e4f4e3}
+.shopCards button{font-size:14px;padding:4px 8px;max-width:100%}
+.shopCards small{margin:4px auto;font-size:13px}
+.shopCards .row{gap:2px}
+.shopCards .art{width:74px;margin:auto}
+.shopCards .store button:disabled{opacity:.82;background:#f0e2d0}
+@media(max-width:450px){.shopCards button{font-size:12px;padding:4px}.shopCards .store{font-size:14px}}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-text-size-adjust:100%}
+button,select{touch-action:manipulation}
+#scene button{touch-action:pan-y pinch-zoom}
+@media(pointer:coarse){
+ select{font-size:16px;max-width:100%}
+ dialog{max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 12px);max-height:calc(95dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+ button:hover:not(.on):not(.go):not(.suggested):not(.cat){background:#fffaf0}
+}
+@media(max-width:359px){nav{gap:1px}nav button{font-size:11px;padding:2px}header .row{gap:2px}header button{font-size:11px}}
+</style>
+<noscript>Apri questo file in un browser con JavaScript attivo per giocare a Cat Clinic.</noscript>
+<main><header id="hud"></header><nav id="nav"></nav><div id="scene"></div><section id="panel"></section><div id="hint" role="status"></div><small id="status"></small></main>
+<dialog id="modal" aria-label="Cat Clinic"></dialog><input hidden type="file" id="file" accept=".json,application/json">
+<script>
+'use strict';
+const $ = id => document.getElementById(id), modal = $('modal'), DEBUG_ENABLED = true, H = 3600000, KEY = 'catclinic.v1';
+const CONFIG = { zenXP: 13500, zenAge: 60 * 24 * H, start: 300, pay: 100, bonus: 25, xp: 10, day: 4 * H, window: 24 * H, quick: 30000, fast: [5, 15], slow: [30, 60], weights: [10, 5, 2, 1], pity: 20,
+    levels: [[0, 0, 0, 4], [30, 300, 2, 5], [100, 600, 4, 6], [250, 1000, 7, 7], [550, 1500, 10, 8], [1000, 2000, 14, 9], [1700, 2700, 18, 10], [2600, 3500, 23, 11], [3800, 4500, 28, 12], [6000, 5500, 35, 12]] };
+const names = 'Filippo Luna Nocciola Milo Pina Romeo Nebbia Biscotto Oliva Pepe Moka Sushi Nuvola Tigro Zelda Briciola Pongo Iris Arturo Nina Pixel Mirtillo Zenzero Cleo Gigi Tofu Dante Perla Yuki Galileo'.split(' ');
+const cures = ['Fasciatura', 'Medicina', 'Disinfettante', 'Reidratazione', 'Spazzola', 'Collirio'], symptoms = ['zampina', 'malessere', 'graffio', 'disidratazione', 'pelo', 'occhietti'], rooms = ['Accettazione', 'Cura', 'Degenza'];
+const range = n => Array.from({ length: n }, (_, i) => i), tier = i => i < 12 ? 0 : i < 22 ? 1 : i < 28 ? 2 : 3;
+const capacity = s => CONFIG.levels[s.level - 1][3], waiting = s => s.list.filter(e => e.phase === 0), active = s => s.list.filter(e => e.phase), ward = s => s.list.filter(e => e.phase >= 2);
+// State and deterministic random stream
+
+function fresh(t, seed) {
+    let s = { schemaVersion: 2, history: [], opened: t, milestones: [], savedAt: t, offset: 0, coins: CONFIG.start, cc: 0, xp: 0, level: 1, seed, serial: 0, next: t, pity: 0, list: [], seen: [], stats: range(30).map(() => [0, 0]), inventory: [0, 1], slots: [0, 1, -1, -1, -1, -1], album: [], music: false, sound: true, debug: false, first: true };
+    for (let i = 0; i < 3; i++)
+        spawn(s, t);
+    return s;
+}
+
+function rand(s) { s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0; return s.seed / 4294967296; }
+
+function schedule(s, t) { let [a, b] = active(s).length >= 3 ? CONFIG.fast : CONFIG.slow; s.next = t + Math.floor(1000 * (a + (b - a) * rand(s))); }
+// SKU order is permanent. Fields: label, level, price, category, Cat Coin.
+const catalog = [
+    ['Lettino', 1, 0, 0], ['Palla', 1, 0, 1], ['Gomitolo', 1, 150, 1], ['Cuscino', 1, 200, 0], ['Casetta', 2, 350, 0], ['Tiragraffi', 3, 500, 1], ['Tunnel', 4, 800, 1], ['Ruota', 5, 1200, 1], ['Fontanella', 6, 1800, 2], ['Kit deluxe', 7, 2500, 3], ['Velluto', 8, 4000, 0], ['Giardino zen', 9, 6500, 2], ['Castello felino', 10, 15000, 0, 10], ['Suite stellare', 10, 25000, 0, 20]
+];
+const rarity = ['Comune', 'Non comune', 'Raro', 'Leggendario'], slotNames = ['Letto', 'Gioco A', 'Gioco B', 'Gioco C', 'Decoro', 'Strumento'];
+CONFIG.catalog = catalog;
+CONFIG.likes = [0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 11];
+const likes = i => CONFIG.likes[i], clue = i => i < 12 ? 'Già attirabile' : 'Liv. ' + catalog[likes(i)][1] + ' · ' + catalog[likes(i)][0] + (i === 29 ? ' · ' + CONFIG.zenXP + ' XP oppure 60 giorni dall’apertura' : '');
+
+function eligible(s, i) { return i < 12 || s.level >= catalog[likes(i)][1] && s.slots.includes(likes(i)) && (i !== 29 || s.xp >= CONFIG.zenXP || s.savedAt - s.opened >= CONFIG.zenAge); }
+const allowed = (s, i, j) => int(j, 5) && int(i, catalog.length - 1) && [0, 1, 1, 1, 2, 3][j] === catalog[i][3] && (j !== 3 || s.level >= 5);
+
+function equip(s, i, j) {
+    if (!allowed(s, i, j) || !s.inventory.includes(i))
+        return false;
+    let k = s.slots.indexOf(i);
+    if (k === 1 && s.slots[j] === -1) return false;
+    if (k >= 0)
+        s.slots[k] = s.slots[j];
+    s.slots[j] = i;
+    return true;
+}
+
+function buy(s, i) {
+    if (!int(i, catalog.length - 1) || s.inventory.includes(i))
+        return false;
+    let [, l, m, , c = 0] = catalog[i];
+    if (s.level < l || s.coins < m || s.cc < c)
+        return false;
+    s.coins -= m;
+    s.cc -= c;
+    s.inventory.push(i);
+    return true;
+}
+
+function upgrade(s) {
+    if (s.level >= 10)
+        return false;
+    let [x, m, c] = CONFIG.levels[s.level];
+    if (s.xp < x || s.coins < m || s.cc < c)
+        return false;
+    s.level++;
+    s.coins -= m;
+    s.cc -= c;
+    return true;
+}
+// Encounter lifecycle. A treating patient already owns a bed.
+
+function spawn(s, t) {
+    if (waiting(s).length >= 4)
+        return;
+    schedule(s, t);
+    let pool = range(30).filter(i => eligible(s, i) && !s.list.some(e => e.id === i)), unknown = pool.filter(i => !s.seen.includes(i));
+    if (!pool.length)
+        return;
+    if (unknown.length && s.pity >= CONFIG.pity)
+        pool = unknown;
+    let weight = i => CONFIG.weights[tier(i)], r = rand(s) * pool.reduce((a, i) => a + weight(i), 0), id = pool.find(i => (r -= weight(i)) < 0);
+    if (!s.seen.includes(id)) {
+        s.seen.push(id);
+        s.pity = 0;
+    }
+    else if (unknown.length)
+        s.pity++;
+    s.list.push({ id, key: ++s.serial, phase: 0, step: 0, plan: range(1 + Math.floor(rand(s) * 6)).map(() => Math.floor(rand(s) * 6)), start: 0, end: 0, pose: 0, change: 0, bag: [] });
+}
+
+function admit(s, e, t) {
+    if (!e || !s.list.includes(e) || e.phase || active(s).length >= capacity(s))
+        return false;
+    e.phase = 1;
+    s.list.splice(s.list.indexOf(e), 1);
+    s.list.push(e);
+    schedule(s, t);
+    return true;
+}
+
+function treat(s, e, i, t) {
+    if (!e || !s.list.includes(e) || e.phase !== 1 || e.plan[e.step] !== i)
+        return false;
+    if (++e.step === e.plan.length) {
+        e.phase = 2;
+        e.start = t;
+        e.end = t + (s.first ? CONFIG.quick : CONFIG.day * (rand(s) < .5 ? 1 : 2));
+        s.first = false;
+        s.stats[e.id][0]++;
+    }
+    return true;
+}
+const reward = (e, t) => { let ok = t <= e.end + CONFIG.window; return [CONFIG.pay + (ok ? CONFIG.bonus : 0), +ok]; };
+
+function discharge(s, e, t) {
+    if (!e || e.phase !== 3 || !s.list.includes(e) || t < e.end)
+        return;
+    let [m, c] = reward(e, t);
+    s.coins += m;
+    s.cc += c;
+    s.xp += CONFIG.xp;
+    s.stats[e.id][1]++;
+    // Only keep the last 50 visits. Lifetime totals remain in stats.
+    s.history.unshift({id:e.id, time:t, punctual:!!c, debug:s.debug});
+    if(s.history.length>50)s.history.pop();
+    s.list.splice(s.list.indexOf(e), 1);
+    return '+' + m + ' monete · +' + c + ' Cat Coin · +' + CONFIG.xp + ' XP';
+}
+
+function reconcile(s, t) {
+    t = Math.max(t, s.savedAt);
+    s.savedAt = t;
+    for (let e of ward(s)) {
+        if (e.end <= t)
+            e.phase = 3;
+        animate(s, e, t);
+    }
+    for (let n = 0; n < 4 && waiting(s).length < 4 && s.next <= t; n++) {
+        const before=s.list.length;
+        spawn(s, s.next);
+        // No available identity: skip the entire offline backlog.
+        if(s.list.length===before){s.next=t+5000;break;}
+    }
+}
+
+// Legacy pose clock remains independent from the V2 staging. It also awards the rare crown.
+function animate(s, e, t) {
+    if (e.change > t)
+        return;
+    if (!e.bag.length) {
+        e.bag = shuffle([e.id % 10, (e.id + 3) % 10, (e.id + 7) % 10], () => rand(s));
+        if (e.bag.at(-1) === e.pose)
+            e.bag.reverse();
+    }
+    e.pose = e.pose !== 10 && rand(s) < .025 ? 10 : e.bag.pop();
+    e.change = t + 10000 + Math.floor(rand(s) * 20000);
+}
+// Persistence and validation, shared by local load and file import
+
+function check(ok) { if (!ok)
+    throw Error('Backup non valido'); }
+const int = (x, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(x) && x >= 0 && x <= max;
+
+function migrate(s) {
+    if (s?.schemaVersion === 1) {
+        s.schemaVersion = 2;
+        s.opened = s.savedAt;
+        s.milestones = [];
+    }
+    return s;
+}
+
+function validate(s) {
+    migrate(s);
+    if(s.history===undefined)s.history=[];
+    check(Array.isArray(s.history)&&s.history.length<=50);
+    check(int(s.opened, s.savedAt) && Array.isArray(s.milestones) && s.milestones.every((x, j) => int(x, 1) && s.milestones.indexOf(x) === j));
+    check(JSON.stringify(s).length <= 1000000);
+    check(s.schemaVersion === 2 && ['savedAt', 'offset', 'coins', 'cc', 'xp', 'seed', 'serial', 'next', 'pity', 'level'].every(k => int(s[k])) && s.level >= 1 && s.level <= 10 && s.savedAt < 8e15 && s.savedAt - s.offset <= Date.now() + 365 * 24 * H && s.serial < 1e12 && s.coins < 1e13 && s.cc < 1e13 && s.xp < 1e13 && s.offset <= s.savedAt && s.next <= s.savedAt + 60000 && s.seed < 2 ** 32);
+    check(['first', 'sound', 'music', 'debug'].every(k => typeof s[k] === 'boolean'));
+    check(Array.isArray(s.seen) && s.seen.every(i => int(i, 29)) && new Set(s.seen).size === s.seen.length && Array.isArray(s.stats) && s.stats.length === 30 && s.stats.every(a => Array.isArray(a) && a.length === 2 && a.every(x => int(x)) && a[0] >= a[1]));
+    check(Array.isArray(s.list) && waiting(s).length <= 4 && active(s).length <= capacity(s) && ['id', 'key'].every(k => new Set(s.list.map(e => e[k])).size === s.list.length));
+    for (let e of s.list)
+        check(s.seen.includes(e.id) && int(e.key, s.serial) && e.key > 0 && int(e.phase, 3) && Array.isArray(e.plan) && e.plan.length && e.plan.length <= 6 && e.plan.every(i => int(i, 5)) && int(e.step, e.plan.length) && (e.phase >= 2) === (e.step === e.plan.length) && (!e.phase ? !e.step : true) && int(e.start, s.savedAt) && int(e.end, s.savedAt + 8 * H) && (e.phase < 2 ? e.end === 0 && e.start === 0 : e.end >= e.start && (e.phase === 3) === (e.end <= s.savedAt) && e.end - e.start <= 8 * H));
+    check(s.history.every((r,j)=>s.seen.includes(r.id)&&int(r.time,s.savedAt)&&
+        (!j || r.time<=s.history[j-1].time)&&typeof r.punctual==='boolean'&&typeof r.debug==='boolean'));
+    validateExtras(s);
+    return s;
+}
+
+function validateExtras(s) {
+    let validSlots = (a, l) => Array.isArray(a) && a.length === 6 && a.every((i, j) => i === -1 ? j > 1 : allowed({ level: l }, i, j) && s.inventory.includes(i) && a.indexOf(i) === j);
+    check(Array.isArray(s.inventory) && s.inventory.includes(0) && s.inventory.includes(1) && s.inventory.every((i, j) => int(i, catalog.length - 1) && catalog[i][1] <= s.level && s.inventory.indexOf(i) === j) && validSlots(s.slots, s.level) && s.xp >= [0, 30, 80, 160, 280, 440, 650, 900, 1200, 1550][s.level - 1]);
+    check(Array.isArray(s.album) && s.album.length <= 200);
+    for (let a of s.album)
+        check(int(a.time, s.savedAt) && int(a.level, s.level) && a.level > 0 && validSlots(a.slots, a.level) && a.palette === 1 && Array.isArray(a.cats) && a.cats.length && a.cats.length <= capacity(a) && a.cats.every((c, j) => s.seen.includes(c.id) && int(c.pose, 10) && int(c.pos, capacity(a) - 1) &&
+            (c.reaction===undefined || [-1,1,2].includes(c.reaction)) &&
+            (c.friend===undefined || (s.seen.includes(c.friend)&&c.friend!==c.id)) &&
+            (c.toy===undefined || (c.pose===5 && (c.toy===-1 || int(c.toy,7)&&a.slots.slice(1,4).includes(c.toy)))) &&
+            ((c.x===undefined && c.y===undefined) || (int(c.x,91) && c.x>=9 && int(c.y,86) && c.y>=15)) && a.cats.findIndex(k => k.pos === c.pos || k.id === c.id) === j));
+    for(const a of s.album){
+        if(!a.cats.some(c=>c.form!==undefined))continue;
+        const props=toysFor(a), taken=new Set();
+        for(const c of a.cats){
+            check(int(c.form,16));
+            if(c.station===-1)check(c.object===-1&&restPoses.includes(c.form));
+            else{
+                check(int(c.station,5)&&!taken.has(c.station)&&props[c.station]===c.form);
+                check(c.object===(c.station%2?a.slots[(c.station+1)/2]:-1));
+                taken.add(c.station);
+            }
+        }
+    }
+    for (let e of s.list)
+        check(int(e.pose, 10) && int(e.change, s.savedAt + 30000) && Array.isArray(e.bag) && e.bag.length <= 3 && e.bag.every(i => int(i, 9)));
+}
+let saveWarning = '';
+let stored, s, locked = false, room = 0, page = '', id = 0, msg = '', mood = 0;
+const now = () => Math.max(s.savedAt, Date.now() + s.offset);
+
+function save() { try {
+    if (locked)
+        throw Error();
+    let raw = localStorage.getItem(KEY);
+    if (stored !== undefined && raw !== stored) {
+        $('status').textContent = saveWarning = 'Partita modificata in un’altra scheda. Esporta prima di ricaricare.';
+        return;
+    }
+    let data = JSON.stringify(s);
+    localStorage.setItem(KEY, data);
+    stored = data;
+    saveWarning = '';
+    $('status').textContent = 'Salvato su questo dispositivo';
+}
+catch {
+    $('status').textContent = saveWarning = locked ? 'Salvataggio illeggibile protetto. Partita temporanea.' : 'Memoria non disponibile. Esporta la partita.';
+} }
+
+function load() { try {
+    let raw = stored = localStorage.getItem(KEY);
+    if (raw !== null)
+        return validate(JSON.parse(raw));
+}
+catch {
+    locked = true;
+} return fresh(Date.now(), Date.now() >>> 0); }
+const btn = (a, label, v = '', cl = '', off = false) => '<button data-a="' + a + '" data-v="' + v + '" class="' + cl + '" ' + (off ? 'disabled' : '') + '>' + label + '</button>', row = x => '<div class="row">' + x + '</div>', svg = (x, w = 100, h = 100) => '<svg aria-hidden="true" viewBox="0 0 ' + w + ' ' + h + '">' + x + '</svg>';
+const clock = ms => { let n = Math.max(0, Math.ceil(ms / 1000)); return [Math.floor(n / 3600), Math.floor(n / 60) % 60, n % 60].map(x => String(x).padStart(2, '0')).join(':'); };
+const patient = () => s.list.find(e => e.phase === 1);
+// Components in local SVG coordinates
+const rect = (x, y, w, h, c, r = 8) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + r + '" fill="' + c + '"/>', oval = (x, y, w, h, c) => '<ellipse cx="' + x + '" cy="' + y + '" rx="' + w + '" ry="' + h + '" fill="' + c + '"/>', line = (d, c = 'none') => '<path d="' + d + '" fill="' + c + '"/>', group = (x, y, z, body) => '<g transform="translate(' + x + ' ' + y + ') scale(' + z + ')">' + body + '</g>', flat = x => '<g stroke="none">' + x + '</g>', paper = '#fff9e9', pink = '#f9ac97', mint = '#84c5aa', wood = '#cf8d59', ink = '#523936';
+
+function shuffle(a, r) { for (let i = a.length - 1; i > 0; i--) {
+    let j = Math.floor(r() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+} return a; }
+let artSeed = { seed: 831 };
+const traits = shuffle(range(30), () => rand(artSeed));
+
+function playItem(i,slots) {
+    const toys = slots.slice(1,4).filter(k=>k>=0);
+    return toys.includes(likes(i)) ? likes(i) : toys[i%toys.length];
+}
+
+// V2 art. Coordinates are local to a 100 × 100 drawing with the floor at y=88.
+const moods=['Raggomitolato','A pagnotta','Sul fianco','A pancia in su','Seduto','Testa sulle zampe','Accucciato',
+    'Con il gomitolo','Con la pallina','Sul tiragraffi','Nella scatola','Nel tunnel','Nella ruota','Con il peluche','Beve','Di spalle','Di tre quarti'];
+const restPoses=[0,1,2,3,4,5,6,15,16];
+const honey='#e9ae69', sage='#93beab', rose='#eaa496', milk='#fffcf2', sky='#9ecdd5', bark='#684f44';
+const wrap=(cls,art)=>'<g class="'+cls+'">'+art+'</g>';
+const shade=(x,y,w,h)=>flat(oval(x,y,w,h,'#81563622'));
+function plush(){
+    return oval(-10,-9,5,5,honey)+oval(10,-9,5,5,honey)+oval(0,8,11,12,honey)+
+        oval(0,-3,13,11,'#ebbd82')+flat(oval(-5,-4,1.3,1.3,ink)+oval(5,-4,1.3,1.3,ink)+oval(0,0,2,1.6,ink))+
+        line('M-8 7l16 0',rose)+oval(-8,17,5,4,honey)+oval(8,17,5,4,honey);
+}
+function playProp(p,occupied=false) {
+    switch(p){
+    case 7:return group(24,78,.4,item(2))+line('M28 87q26 8 34-1t24 1');
+    case 8:return group(79,78,.36,item(1));
+    case 9:return rect(12,82,74,9,'#bb8d69')+rect(18,18,19,65,'#efd09a')+
+        range(10).map(i=>line('M19 '+(25+i*6)+'l17-4')).join('')+rect(6,13,44,10,sage);
+    case 10:return line('M12 52l16-13h56l7 14-9 33H19Z','#b48050')+line('M12 52l-8-9 13-9 11 5Z','#f3c891')+
+        (occupied?'':boxFront());
+    case 11:return line('M26 34H72Q95 37 95 62T72 90H26Z',sage)+line('M38 35q18 26 0 54M60 35q18 26 0 54')+
+        oval(29,62,27,29,'#c7e1ca')+oval(29,62,22,23,'#856855');
+    case 12:return rect(12,85,76,6,wood)+oval(50,47,45,43,'#ebba81')+oval(50,47,39,37,'#fff2dc')+
+        line('M12 47h76M50 10v74')+oval(50,47,6,6,paper);
+    case 13:return group(24,69,.96,plush());
+    case 14:return line('M4 78h34l-5 12H10Z',sky)+oval(21,78,17,5,milk)+flat(oval(21,79,14,3,sky));
+    default:return '';
+    }
+}
+const boxFront=()=>line('M12 52H73L90 45V82L73 91H12Z','#e7b77e')+line('M73 52v39M12 52l-7 11h58l10-11','#f5d399')+pawPrint(41,77,.53,'#bf8753');
+function symbol(phase){
+    if(phase===3)return group(85,10,.94,oval(0,0,12,12,'#effcee')+pawPrint(0,1,.71,'#269768'));
+    if(phase===2)return group(85,10,.95,rect(-6,-3,12,15,paper,4)+oval(0,-4,9,7,'#ffdaa7')+
+        line('M-3-10v4M3-10v4')+rect(-8,-1,16,10,milk,2)+line('M-7 5L6 0'));
+    return '';
+}
+function catArt(id,p=4,phase=0,happy=false,crown=false){
+    const doc=id===30, n=doc?3:traits[id], f=Math.floor(n/5), base=n%5;
+    const c=['#f5d6a1','#625e61','#a9b5bd','#efa565','#fffdf4'][base],
+        m=['#cd9768','#434047','#798895','#c57741','#ccaa86'][base],
+        eye=base===1?'#fff1c8':'#443a36',sock=f===2?milk:c;
+    const paw=(x,y,w=5)=>group(x,y,1,
+        line('M-'+w+' 0Q-'+w+' -4 0 -4Q'+w+' -4 '+w+' 0Q'+w+' 4 0 4Q-'+w+' 4 -'+w+' 0Z',sock)+
+        '<g stroke-width=".8" opacity=".45">'+line('M-1.6 2v1.5M1.6 2v1.5')+'</g>');
+    const pad=(x,y)=>group(x,y,1,oval(0,0,5,6,sock)+flat(oval(0,1,2.7,2.3,'#e7a69a')+
+        oval(-2,-2,1,1,'#e7a69a')+oval(1,-3,1,1,'#e7a69a')));
+    const furShadow=d=>flat(line(d,'#79533825'));
+    const stripe=(x,y)=>group(x,y,1,flat(f===0?line('M-10-2l4 10 2-10 5 13 3-13 3 10 4-10Z',m):
+        f===1?oval(0,4,9,7,m):f===2?oval(1,1,6,3,milk):f===3?oval(0,3,8,5,m):
+        f===4?oval(-5,3,4,4,m)+oval(5,2,3,3,m):line('M-9 1q8 11 18 0q-10 5-18 0',m)));
+    const tail=(d,shortD)=>wrap('tip','<g stroke-width="8">'+line(f===4?shortD:d)+'</g>'+
+        '<g stroke="'+c+'" stroke-width="5">'+line(f===4?shortD:d)+'</g>');
+    // Head outlines, muzzle and ear spacing depend on the viewing direction.
+    function face(x,y,view='front',nap=false){
+        const back=view==='back', side=view==='side', q=view==='angle';
+        let h=line(side?'M-15-5L-13-19L-5-13L6-18L8-10Q17-3 13 8Q9 16-6 13Q-18 12-19 6L-16 2Z':
+            q?'M-17-2L-15-18L-7-12Q0-14 6-12L15-20L16-6Q25 12 4 15Q-22 16-17-2Z':
+            'M-17-5L-15-20L-6-12Q0-14 6-12L15-20L17-5Q25 15 0 15Q-25 15-17-5Z',c);
+        if(!back)h+=flat(line(side?'M-12-15l-1 6 5-3': 'M-13-15l-1 7 5-3M13-15l1 7-5-3','#f4ac99'));
+        h+=flat([line('M-8-11l4 7 2-8 3 10 3-10 2 7 3-6',m),oval(6,-5,7,6,m),
+            line('M-4-10L0-6L4-10L0-2Z',milk),back?oval(1,4,12,7,m):oval(0,2,14,7,m),
+            oval(8,-6,4,4,m)+oval(1,-8,2,2,m),line('M-8-10Q0-1 8-10Q0-5-8-10',m)][f]);
+        if(!back){
+            const nose=side?-17:q?-6:p===8?4:0;
+            h+=flat(oval(nose+1,7,side?3:7,3.8,base===1?'#ffffff19':'#fff9e54d'));
+            const eyes=(side?[-10]:q?[-12,3]:[-8,8]).map(u=>nap||happy?
+                line('M'+(u-2.5)+' 2q2.5 '+(happy?-3:3)+' 5 0'):flat(oval(u,1,1.65,1.9,eye))).join('');
+            h+='<g stroke="'+eye+'" stroke-width="1.25">'+(nap||happy?eyes:wrap('blink',eyes))+
+                group(nose,6,1,flat(oval(0,-1,1.55,1.15,eye))+(side?line('M0 0q2 3 4 1'):line('M-4 1q2 2 4-1q2 3 4 1')))+
+                (side?line('M-6 5l8-1m-8 4 7 2'):line('M-14 6l-7-1m7 4-7 2M14 6l7-1m-7 4 7 2'))+'</g>';
+        }
+        if(crown)h+=line('M-10-14l-2-10 7 4 5-8 5 8 7-4-2 10Z','#f6ca62');
+        return group(x,y,1,h);
+    }
+    const patch=(x,y)=>f===3?flat(oval(x,y,8,12,milk)):'';
+    let a='';
+    switch(p){
+    case 0: // muzzle nestled against a wrapped tail
+        a=line('M16 70C16 50 42 39 64 46C86 51 93 71 79 82Q61 94 32 86Q17 83 16 70Z',c)+
+            stripe(59,48)+line('M56 59Q75 56 73 73')+paw(48,79,7)+face(35,67,'angle',true)+
+            line('M80 58C94 71 82 90 55 89C38 89 28 82 35 78Q41 76 48 80Q74 82 77 66',c)+
+            furShadow('M39 84Q70 95 83 72Q76 94 39 84');
+        break;
+    case 1: // loaf with the forelegs tucked under the chest
+        a=tail('M72 80Q92 90 89 70','M72 80l6 2')+
+            line('M19 69C21 53 45 45 66 51C80 55 88 67 83 79Q78 89 59 88H35Q17 88 19 69Z',c)+
+            stripe(59,52)+furShadow('M23 78Q48 90 82 77Q80 88 62 87H37Q25 86 23 78')+
+            line('M63 81Q58 67 71 66M28 82q8-5 15 0')+face(34,58,'angle');
+        break;
+    case 2: // sleeping on side, overlapping forelegs and folded hock
+        a=tail('M75 68Q97 72 88 85','M75 68l9 3')+
+            line('M23 76Q21 60 43 57Q59 51 74 59Q88 67 80 80Q72 88 52 85L28 87Q18 89 18 84Z',c)+
+            stripe(61,59)+line('M73 68C62 63 55 70 60 78L48 83Q43 89 57 89L71 85',c)+
+            line('M43 75Q35 81 15 81Q6 83 12 88Q31 91 45 82',sock)+
+            furShadow('M39 84Q25 90 12 86Q16 93 39 84')+face(30,65,'side',true);
+        break;
+    case 3: // hind paws relaxed, elbows drawn in
+        a=tail('M74 76q21 13 19-4','M74 76l9 4')+
+            line('M30 78Q24 55 48 58L60 57Q69 41 74 47L73 56Q86 59 83 75C80 94 41 92 30 78Z',c)+
+            flat(oval(54,73,18,12,f===3?milk:'#ffebcd'))+stripe(72,62)+
+            line('M45 70Q39 64 41 56Q47 49 51 63L54 66M65 76Q72 72 69 61L64 58Q59 59 61 68',c)+
+            pad(45,55)+pad(65,59)+face(25,72,'front',true);
+        break;
+
+    case 5: // chin on paws
+        a=tail('M68 73Q83 58 86 72','M68 73l7-4')+oval(50,66,26,19,c)+stripe(50,49)+
+            line('M28 75Q19 89 37 89L45 80M72 75Q81 89 63 89L55 80',c)+paw(36,85,9)+paw(64,85,9)+face(50,71,'front',true);
+        break;
+    case 6: // low alert stance, hind leg folded against flank
+        a=tail('M73 61C87 59 97 54 88 41','M73 61l9-4')+
+            line('M22 76Q25 55 48 53Q77 39 83 62Q89 84 70 87H48L35 84L17 88Q5 88 11 82Z',c)+
+            stripe(63,52)+line('M73 65Q59 59 56 76L47 82Q44 88 52 88H69M36 76L25 84')+
+            furShadow('M18 86Q56 89 79 81Q67 94 18 86')+face(25,63,'side');
+        break;
+
+    case 7: // yarn between forepaws
+        a=tail('M79 72q17-1 14-18','M79 72l6-3')+oval(65,67,22,20,c)+stripe(70,51)+
+            line('M47 61Q26 57 23 68L29 72L43 70',c)+face(43,55,'angle')+playProp(p)+line('M55 69Q51 76 37 78Q30 84 39 88Q60 89 65 75',c)+paw(38,84)+paw(25,68);
+        break;
+    case 8: // stalk a ball
+        a=tail('M22 57Q2 54 10 33','M22 57l-7-3')+line('M14 83C9 63 11 42 28 45C42 46 51 61 62 70L70 85H49L34 73Q25 73 24 85Z',c)+
+            stripe(29,48)+line('M21 62Q36 58 31 74M43 75L53 82')+paw(19,85)+paw(62,85,7)+face(54,62,'front')+playProp(p);
+        break;
+    case 9: // upright scratching
+        a=playProp(p)+tail('M68 81q27 10 21-7','M68 81l8 3')+
+            line('M73 85H48Q44 80 53 77L45 52L29 41Q20 36 29 32L59 42C70 53 83 70 73 85Z',c)+
+            stripe(64,56)+line('M72 66Q60 60 59 79L54 84M49 54L29 47Q19 43 26 39L39 42',c)+paw(26,41)+paw(28,34)+paw(53,85)+face(56,33,'side');
+        break;
+    case 10: // peeking over flaps
+        a=playProp(p,true)+oval(44,53,24,17,c)+face(42,36,'angle')+boxFront()+paw(25,53)+paw(59,53);
+        break;
+    case 11: // forward through tunnel
+        a=playProp(p)+oval(29,69,18,13,c)+paw(16,87)+paw(40,84)+face(29,62);
+        break;
+    case 12: // walking on inner rim
+        a=playProp(p)+tail('M66 54q17-1 11-16','M66 54l5-3')+
+            line('M29 56C37 45 47 39 61 43Q71 46 68 59L74 69L68 73L56 61Q48 64 43 62L40 78H34Q37 66 29 56Z',c)+
+            stripe(58,46)+line('M61 50Q53 51 56 61M45 62L55 76L51 78L41 69',c)+paw(37,78)+paw(69,72)+face(33,48,'side');
+        break;
+    case 13: // hug the bear
+        a=tail('M69 79q25 11 21-4','M69 79l7 2')+oval(56,69,21,19,c)+stripe(62,55)+
+            line('M48 54Q26 46 20 57L26 63L49 66',c)+face(44,49,'angle')+playProp(p)+line('M49 66Q44 72 26 70L25 78Q49 86 55 74',c)+paw(25,74)+paw(46,85);
+        break;
+    case 14: // drinking
+        a=tail('M72 42Q93 41 87 22','M72 42l8-3')+line('M27 58Q32 43 49 40C64 36 81 40 82 54Q84 65 78 72L79 86H70L66 68L61 62L50 84H40L41 63Z',c)+
+            stripe(65,42)+line('M74 53Q61 50 66 68M52 59L48 76')+paw(44,86)+paw(75,86)+face(31,62,'side')+line('M16 73q0 10 5 2','#f09f97')+playProp(p);
+        break;
+    case 15: // sitting, rear view
+        a=line('M38 43Q38 54 29 67C19 87 36 89 51 88Q83 90 71 68Q61 54 62 42Z',c)+stripe(49,60)+face(50,37,'back')+
+            tail('M53 81Q71 95 86 78','M53 81q8 7 13 2');
+        break;
+    case 16: // seated three quarters
+        a=tail('M68 80q26 10 22-9','M68 80l8 2')+line('M32 43C27 61 33 65 27 83Q29 88 40 86H66Q84 85 76 65Q70 50 49 43Z',c)+
+            stripe(64,58)+patch(39,66)+line('M68 68Q52 60 54 80L49 85M38 66v18M48 69l-1 14')+paw(33,85)+paw(44,85)+face(38,37,'angle');
+        break;
+    default: // seated front, Egidio in a coat
+        a=tail('M62 80Q91 91 86 69','M62 80l9 1')+
+            line(f===5?'M35 42Q5 90 46 88H60Q92 84 65 42Z':'M36 42Q37 52 28 68Q18 88 40 87H60Q81 89 72 68Q64 56 64 42Z',doc?milk:c)+
+            patch(50,62)+furShadow('M33 48Q50 63 67 48Q52 57 33 48')+line('M39 65L40 84M50 72V85M61 65L60 84')+
+            (doc?'':line('M28 70Q38 68 39 81M72 70Q62 68 61 81'))+paw(45,86)+paw(56,86)+
+            (doc?line('M33 50L42 63L50 51L57 62L67 49M50 51v24')+flat(rect(59,66,11,4,'#db796b',1)+rect(62,63,4,10,'#db796b',1)):'')+
+            face(50,36);
+    }
+    const zz=[0,2,3,5].includes(p)?wrap('doze',line('M14 37h6l-6 6h6M22 25h8l-8 8h8')):'';
+    return '<g stroke="#53483f" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="--pause:-'+(id%7)+'.2s">'+
+        shade(50,87,36,5)+a+zz+(happy?line('M11 22Q-2 10 6 10L11 13Q23 5 19 16Z',rose):'')+group(p===14?-42:p===12?6:0,
+            [23,21,24,12,2,23,13,16,12,1,14,16,-2,14,1,6,6][p],1,symbol(phase))+'</g>';
+}
+function portrait(i,p=4,phase=0) {return svg(catArt(i,p,phase));}
+
+// Read-only compatibility renderer for pre-V2 album snapshots.
+function legacyPortrait(i, p = 0, phase = 0, slots = null, toy = null, reaction=0) {
+    let doc = i === 30, n = doc ? 3 : traits[i], f = Math.floor(n / 5), c = ['#ffe1ac', '#635967', '#a5acb4', '#f69955', paper][n % 5], mark = ['#d59361', '#403849', '#717588', '#c96837', '#c49b86'][n % 5], eye = ['#9bd38e', '#88cef0', '#ffbe55'][n % 3], sleep = p === 2 || reaction===2 || doc && mood === 1;
+    let head = line('M16 40 Q14 3 23 10 L38 21 Q50 18 62 21 L77 10 Q86 5 84 39 C102 83 -2 83 16 40Z', c) + flat(line('M21 31L23 16L33 24 M67 24L77 16L79 31', pink) + (f === 0 ? line('M37 22l6 12 1-13 6 16 5-16 2 13 6-12', mark) : f === 1 ? oval(31, 35, 13, 12, mark) : f === 3 ? oval(50, 46, 32, 14, mark) : '') + oval(26, 54, 6, 3, pink) + oval(74, 54, 6, 3, pink));
+    head += flat(oval(50,55,13,7,n%5===1?'#92858a':'#fff6df')) + '<g class="'+(slots&&p===8&&!reaction?'hunterLook':'')+'"><g class="eyes">' + [35, 65].map(x => group(x, 45, 1, sleep ? line('M-5 1Q0 ' + (doc || reaction===2 ? -7 : 7) + ' 5 1') : oval(0, 0, 5.8, 6.7, eye) + flat(oval(0, -1, 3.8, 5, '#382933') + oval(1,-3,1.9,1.9,'white')+oval(-2,2,.8,.8,'white')))).join('') + '</g></g>' + line('M47 52h6l-3 3Z', pink) + line('M50 55q-4 7-8 1M50 55q4 7 8 1M17 51l-9-2m10 6-9 2M83 51l9-2m-10 6 9 2') + (doc && mood === 2 ? line('M29 36l10-4m22 4 9 3') : '');
+    head += flat(line('M22 37Q27 28 33 30Q26 32 22 37','#ffffff77'));
+    if(p!==2)head+='<g class="listeningEar">'+line('M16 33 Q15 4 23 10 L38 21',c)+flat(line('M21 31L23 16L33 24',pink))+'</g>';
+    if(Math.abs(reaction)===1)
+        head='<g transform="translate('+reaction*5+' 1) rotate('+(reaction*8)+' 50 55)">'+head+'</g>';
+    const toes = x => oval(x,87,10,7,f===2?paper:c) +
+        '<g stroke-width="1.3" opacity=".55">'+line('M'+(x-3)+' 91v2m6-2v2')+'</g>';
+    let body = '<g class="tail">' + line(f === 4 ? 'M70 88q26-5 13-16q-7-4-7 6Z' : 'M67 87C103 96 101 49 90 61Q91 79 66 75Z', c) + (f===0?flat(line('M88 72l9 1-2 5-9-3M81 79l7 6-5 2-6-7',mark)):'') + '</g>' + oval(50, 71, f === 5 ? 36 : 28, 23, doc ? 'white' : c) + (f === 3 || doc ? flat(oval(50, 76, 14, 14, paper)) : '') + (doc ? line('M30 66L50 84 70 66M50 84v9M59 78h10m-5-5v10', 'white') : '') + '<g class="face">' + head + '</g><g class="paw">' + toes(36) + '</g><g class="backFoot">' + toes(64) + '</g>';
+    if(p===2) {
+        // Curled up, with the tail wrapped around the muzzle.
+        body = oval(53,70,43,23,c) + flat(oval(63,64,28,13,mark)) +
+            '<g transform="translate(-1 29) scale(.77) rotate(-9 50 50)">'+head+'</g>' +
+            line('M93 62Q105 98 44 93Q29 88 43 82Q82 87 93 62Z',c) +
+            flat(line('M44 83Q33 88 45 92L55 92L54 84Z',f===2?paper:mark));
+    }
+    if(p===3) body += line('M29 79Q4 89 15 96H36Q43 95 39 88M71 79Q96 89 85 96H64Q57 95 61 88',f===2?paper:c);
+    if(p===4) body += flat(line('M42 59Q46 69 50 59Z',pink));
+    if (p === 10)
+        body += line('M32 13L26-5L42 3L50-10L60 3L74-5L68 13Z', '#ffd65c');
+    if (doc)
+        body += line('M28 66Q20 78 28 82M73 66Q80 78 72 82','white') +
+            line('M31 69Q29 84 47 78M67 70Q75 83 63 87')+oval(62,87,5,5,'#8bd3d9')+ line('M28 66L41 82L50 71L59 82L72 66L62 70L50 71L38 70Z', 'white') + flat(rect(60, 77, 12, 4, '#db685b', 1) + rect(64, 73, 4, 12, '#db685b', 1));
+    if (slots && p === 5) {
+        const prop=toy ?? playItem(i,slots);
+        if(prop===1 || prop===2)
+            body += '<g class="toy">'+group(52,87,.36,item(prop))+'</g>';
+        else if(prop===5)
+            body += group(24,71,.52,item(5));
+        else if(prop===6)
+            body += group(42,82,.48,item(6));
+        else if(prop===7)
+            body='<g class="wheel">'+group(48,53,1.21,item(7))+'</g><g transform="translate(22 28) scale(.66)">'+body+'</g>';
+        else
+            body += '<g class="toy">'+line('M47 87Q52 72 66 78Q65 92 47 87Z',mint)+line('M44 90l15-9')+'</g>';
+    }
+    if (slots && p === 7)
+        body += line('M14 83h39l-6 14H20Z', mint) + oval(33, 83, 19, 4, wood);
+    if(reaction) {
+        const heart=line('M0 9C-24-6-5-16 0-7C6-16 23-6 0 9Z','#ff8989')+
+            flat(oval(-5,-5,2,1.5,'white'));
+        body+=group(reaction===1?61:reaction===-1?35:18,p===10?22:11,.86,'<g class="heart">'+heart+'</g>');
+    }
+    if(slots && p===8 && !reaction) {
+        body+='<g class="feather">'+line('M5 66Q-7 45 12 38Q21 39 15 48L11 50L15 51Q13 61 5 66Z','#87d5c7')+
+            line('M3 70L10 47M6 57L3 52')+'</g>';
+    }
+    if(doc&&patient())body+='<g class="treatProp">'+group(59,55,.47,toolArt(patient().plan[patient().step]))+'</g>';
+    let badge = phase === 2 ? rect(72, 4, 26, 19, paper, 5) + line('M78 5v17m14-17v17M82 14h6m-3-3v6') : phase === 3 ? oval(85, 15, 14, 14, '#64d698') + flat(oval(85, 19, 6, 4, paper) + [79, 85, 91].map((x, j) => oval(x, j === 1 ? 9 : 12, 2, 3, paper)).join('')) : '';
+    if(phase===3)badge+='<g class="readyGlow">'+flat(line('M64 5l2 5 5 2-5 2-2 5-2-5-5-2 5-2ZM94 25l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z','#ffcd57'))+'</g>';
+    return svg(flat(oval(50,91,41,7,'#70423335'))+'<g class="resident"><g class="p'+p+'"><g class="body">'+body+'</g></g></g>'+badge+(p===2? '<g class="sleepMark">'+line('M10 26h8l-8 9h8M1 10h10L1 21h10')+'</g>' : ''));
+}
+
+function plant(x, y, z) { return group(x, y, z, '<g class="sprig">'+line('M0 0Q-75-45-39-52Q-15-51 0 0Q-34-91 0-84Q32-85 0 0Q24-70 46-50Q62-29 0 0', mint) + '<g stroke="#488575">'+line('M0 0v-65M0-12l-33-29M0-12l33-29')+'</g></g>' + line('M-29-8H29L21 36H-21Z', pink) + rect(-34, -13, 68, 13, '#ffcb94')); }
+
+function pane(x) { return group(x, 24, 1, rect(0, 0, 180, 118, paper) + rect(9, 8, 162, 100, '#b3e4ee') + flat(oval(51, 43, 32, 10, paper) + oval(65, 36, 16, 12, paper) + oval(130,92,40,16,mint) + oval(86,95,31,13,'#86b693')+line('M21 88L64 10H80L37 88ZM45 88L88 10H94L51 88Z','#ffffff59')) + line('M90 8v100M9 65h162') + rect(-7, 110, 194, 12, wood)); }
+
+function garland(){
+    return range(3).map(i=>group(i*300,0,1,line('M0 0Q150 92 300 0')+
+        range(7).map(j=>group(30+j*40,184*((30+j*40)/300)*(1-(30+j*40)/300),1,
+            line('M-12 0H12L0 23Z',[pink,'#ffdb85',mint][(i+j)%3]))).join(''))).join('');
+}
+function cushion(j,sku) {
+    const fill=[paper,,, '#ffce71',pink,,,,,, '#c286a7',,wood,'#7885bb'][sku]||paper;
+    return group(126+j%4*216,142+126*Math.floor(j/4),1,
+        flat(oval(0,9,90,20,'#714c3826'))+oval(0,0,84,21,wood)+oval(0,-8,83,22,fill)+
+        '<g stroke="#a98167" stroke-dasharray="4 5" stroke-width="1.6">'+oval(0,-7,74,16,'none')+'</g>'+
+        flat(oval(-5,-10,57,9,'#89583722'))+line('M-16 17Q0 21 16 17L13 24H-13Z',mint));
+}
+function pawPrint(x,y,z,color){
+    return group(x,y,z,flat(oval(0,4,10,7,color)+[-11,-4,4,11].map((u,i)=>
+        oval(u,i===0||i===3?-4:-10,3.3,4.7,color)).join('')));
+}
+function legacyScenery(model, r, occupied) {
+    let outside = !r;
+    let bg = flat(rect(0, 0, 900, 420, outside ? '#b8e4ed' : r === 1 ? '#c3e3da' : '#ffdfbf', 0) + rect(0, 180, 900, 240, outside ? '#bbdc91' : '#f1c79d', 0));
+    if (outside) {
+        bg += flat(oval(80,48,32,32,'#ffe196')+oval(798,39,69,14,paper)+oval(813,27,32,21,paper));
+        bg += flat(range(14).map(i => oval(i * 72, 164, 64, 55 + i % 4 * 19, i % 2 ? '#8bc299' : '#9bcf96')).join('') + line('M408 179L237 420H690L490 179Z', '#f8dfb3'));
+        bg += rect(205, 32, 490, 169, paper) + pane(221) + pane(500) + rect(389, 68, 122, 134, mint) + rect(403, 94, 94, 73, '#bde6ec') + oval(484, 177, 6, 6, '#ffd978');
+        bg += range(14).map(i => group(174 + i * 39, 0, 1, line('M0 0h39v49q-19 34-39 0Z', i % 2 ? paper : pink))).join('') + rect(318, 21, 264, 63, paper, 22) + '<text x="450" y="65" text-anchor="middle" stroke="none" fill="#955038" font-size="38" font-weight="bold">Cat Clinic</text>' + plant(728, 173, 1.45) + plant(150, 177, 1.1);
+        bg += flat(range(18).map(i=>group(8+i*51,225+i*31%130,1,
+            i>5&&i<12?oval(0,0,17,5,'#e8c695'):line('M0 0l-7-10 9 5 6-9-4 14','#84bb79'))).join(''));
+        bg+=pawPrint(343,53,.95,'#db9570')+pawPrint(556,53,.95,'#db9570')+
+            pawPrint(450,131,1.65,paper)+
+            range(6).map(i=>pawPrint(433+(i%2?29:0),222+i*36,.56+i*.05,'#cf99634d')).join('');
+        bg += '<g class="butterfly">'+group(0,0,1.12,'<g class="wing">'+line('M0 0C-35-42-34 7-14 3Q-24 21 0 8Q24 21 14 3C34 7 35-42 0 0Z','#ffb567')+flat(oval(-13,-7,4,4,paper)+oval(13,-7,4,4,paper)+oval(-8,6,3,3,'#ea8170')+oval(8,6,3,3,'#ea8170'))+'</g>'+line('M0 10V-2l-5-7m5 7 5-7'))+'</g>';
+        bg += group(21, 179, 1, rect(0, 0, 222, 48, wood) + rect(13, 50, 16, 53, wood) + rect(191, 50, 16, 53, wood) + rect(-5, 47, 232, 18, '#ffbd77') + line('M1 24h220'));
+        for (let i = 0; i < 16; i++)
+            bg += group(i < 8 ? 15 + i * 29 : 673 + (i - 8) * 29, 375 + 23 * Math.sin(i * 9), .8, line('M0 12l-12-9m12 9 12-9M0 12V0') + flat(oval(0, -4, 12, 6, i % 2 ? paper : pink) + oval(0, -4, 6, 12, i % 2 ? paper : pink) + oval(0, -4, 4, 4, '#ffbf49')));
+    }
+    else {
+        bg += '<g opacity=".22">' + range(6).map(i => line('M0 ' + (180 + i * 43) + 'h900M' + (i * 170) + ' 180l' + (i * 70 - 175) + ' 240')).join('') + '</g>' + rect(0, 163, 900, 18, wood) + pane(65) + pane(355) + pane(655) + plant(30, 182, 1) + plant(868, 182, 1);
+        bg += flat(line('M76 182L223 182 359 420H101ZM366 182H517L702 420H457Z','#fff8d837'));
+        if(r===1) bg += group(298,76,1,oval(0,0,39,39,wood)+oval(0,0,33,33,paper)+line('M0-24V0L17 9')+oval(0,0,3,3,pink))+
+            flat(oval(194,332,147,51,'#df9f78')+oval(194,327,142,48,'#f7b19c')+oval(194,326,128,40,'#ffcfb3'));
+        else bg+=garland();
+        if (r === 1)
+            bg += rect(610, 54, 224, 202, paper) + rect(626, 69, 192, 85, '#abe0dc') + line('M722 70v84M610 169h224M610 211h224M701 189h42m-42 44h42') + range(5).map(i => group(641 + i * 36, 119 - i % 2 * 17, 1, rect(0, 0, 20, 34 + i % 2 * 17, i % 2 ? pink : paper) + rect(3, -7, 14, 8, mint))).join('') + rect(364, 309, 332, 93, paper) + rect(310, 294, 439, 38, '#8dcacc', 17) + rect(486, 355, 90, 16, mint) + (model.slots[5] === 9 ? group(752, 262, 1.3, item(9)) : '') + line('M421 81h48M445 56v49');
+        else
+            bg += flat(oval(452, 301, 391, 103, '#b8dcd1') + oval(452,301,362,89,'#d7eadd'))+
+            '<g stroke="#78afa0" stroke-dasharray="6 7" stroke-width="2">'+oval(452,301,376,96,'none')+'</g>'+
+            pawPrint(452,305,3.4,'#afd6c99c')+range(capacity(model)).map(j=>cushion(j,model.slots[0])).join('') +
+                rect(14,337,32,63,wood)+rect(5,323,57,15,pink)+
+                (occupied.includes('meal')?'':line('M812 376h70l-9 26h-52Z',mint)+oval(847,376,35,7,paper))+
+                furniture(model.slots.map(i=>occupied.includes(i)?-1:i));
+    }
+    if(r===1) bg+=pawPrint(405,361,1.4,'#e6b692')+pawPrint(650,361,1.4,'#e6b692');
+    if(r)bg+=flat(range(12).map(i=>'<g class="sunMote" style="animation-delay:-'+(i*.7)+'s">'+
+        oval(84+(i*113)%480,154+(i*47)%192,2+i%2,2+i%2,'#fffce7c4')+'</g>').join(''));
+    return svg(bg, 900, 420).replace('<svg ', '<svg preserveAspectRatio="none" ');
+}
+
+function item(i) {
+    let color = [paper, pink, '#ed9167', '#f9ca63', wood, wood, mint, pink, '#81cddd', paper, '#c286a7', '#afcc8b', '#e19f73', '#7885bb'][i];
+    if (i === 1 || i === 2)
+        return oval(0, 0, 30, 30, color) + line(i === 1 ? 'M-28-9Q0 8 28-9M-25 16Q0 4 25 16' : 'M-24-16Q6-19 25 15M-28-9Q0-13 18 21M-15 25Q-1-8 22-18M0 30Q10-8 30-7M17 25q26-7 32 6');
+    if (i === 4 || i >= 12)
+        return rect(-38, -24, 76, 58, color) + line('M-49-22L0-56L49-22Z', i === 13 ? '#edca61' : pink) + line('M-16 34V14a16 16 0 0 1 32 0v20Z', ink) + (i >= 12 ? line('M0-57v-30l25 9-25 8', mint) : '');
+    if (i === 5)
+        return rect(-34, 19, 68, 12, wood) + rect(-12, -44, 24, 66, '#e6bf83') + line('M-12 0l24-10m-24-5 24-10m-24-5 24-10') + rect(-32, -52, 64, 15, pink);
+    if (i === 6 || i === 7)
+        return rect(-46, -34, 57, 68, color, 22) + oval(11, 0, 35, 34, color) + oval(11, 0, 24, 25, ink) + (i === 7 ? line('M-13 0h48M11-25v50') : '');
+    if (i === 8)
+        return oval(0, 18, 41, 14, '#90dade') + rect(-6, -19, 12, 34, paper) + oval(0, -18, 28, 8, color) + line('M-5-18q-8-50-23-8M4-18q8-46 22-10');
+    if (i === 9)
+        return rect(-14, -32, 28, 22, wood) + rect(-37, -24, 74, 56, paper) + line('M-14 3h28M0-11v28');
+    if (i === 11)
+        return oval(0, 22, 49, 15, paper) + oval(-18, 10, 21, 15, '#aea5a4') + plant(18, 0, .53);
+    return oval(0, 12, 53, 21, color) + oval(0, 7, 40, 13, paper);
+}
+
+function furniture(slots) { return slots.map((i, j) => i < 0 ? '' : group([208, 310, 525, 728, 802, 592][j], [379, 372, 377, 373, 66, 103][j], .92, item(i))).join(''); }
+// Coordinate fallback for photographs taken before the walking update.
+const posX = (j, p) => 14 + 24 * (j % 4) + (p === 5 ? 4 : p === 8 ? -4 : 0), posY = (j, p) => 21 + 30 * Math.floor(j / 4) + (p === 7 ? 5 : 0);
+
+// Fixed anchor points use a common 900 × 520 viewBox. y is the contact with the floor.
+const gardenSpots=[[169,307],[452,261],[606,323],[282,439],[592,456],[815,282]];
+const beds=[[222,163],[656,154],[370,276],[794,267],[90,265],[506,165],
+            [364,156],[645,270],[84,153],[518,281],[794,160],[232,271]];
+const playSpots=[[78,410],[218,479],[360,416],[515,476],[663,415],[813,492]];
+const poseForSku={1:8,2:7,5:9,6:11,7:12};
+const toysFor=model=>[10,poseForSku[model.slots[1]],13,poseForSku[model.slots[2]],14,poseForSku[model.slots[3]]];
+function at(point,size,art) {return group(point[0]-size/2,point[1]-.88*size,size/100,art)}
+
+// Small painted details. No game state, clock or randomness in the scenery.
+const fine=(color,body,width=1)=>'<g stroke="'+color+'" stroke-width="'+width+'">'+body+'</g>';
+function blossom(x,y,z,color){
+    return group(x,y,z,flat(range(5).map(j=>oval(6*Math.cos(j*1.257),6*Math.sin(j*1.257),4.8,4.8,color)).join('')+oval(0,0,3.8,3.8,'#e5a84e')));
+}
+function vine(x,y,z){
+    return group(x,y,z,range(3).map(k=>group(k*19,0,1,
+        fine('#62896e',line('M0 0q-9 24 0 '+(43+k%2*20)))+
+        flat(range(5+k%2*2).map(j=>group(-4,7+j*8,1,
+            line(j%2?'M0 0Q-16-9-13 3Q-9 10 0 0':'M0 0Q18-10 13 3Q7 11 0 0',j%3?'#6da385':'#9dbd78'))).join('')))).join(''));
+}
+function windowPane(x,y,w,h){
+    return group(x,y,1,rect(0,0,w,h,'#fff7e2',6)+rect(7,7,w-14,h-14,'#c7e6ea',2)+
+        flat(oval(.28*w,h*.38,w*.16,5,milk)+oval(.4*w,h*.33,w*.09,9,milk)+
+        range(4).map(j=>oval(w*(.18+.21*j),h-17,w*.12,9+j%2*4,j%2?'#a1cba5':'#b9d69f')).join(''))+
+        flat(line('M16 '+(h-10)+'L'+(.33*w)+' 9h14L30 '+(h-10)+'Z','#ffffff59'))+
+        rect(w/2-3,6,6,h-12,paper,0)+
+        [0,1].map(k=>'<g transform="translate('+(k*w)+' 0) scale('+(k?-1:1)+' 1)">'+
+            fine('#b48a68',line('M3 4H'+w*.21+'Q'+w*.19+' '+h*.45+' 14 '+h*.61+'L23 '+(h-9)+'H3Z','#f8dec0')+
+            line('M12 5Q15 '+h*.31+' 8 '+h*.58)+rect(2,h*.57,15,5,sage,2))+'</g>').join('')+
+        rect(-5,h-6,w+10,9,'#dda578',3)+flat(rect(-3,h+3,w+6,5,'#89512a19',2)));
+}
+function floorboards(y){
+    return flat(rect(0,y,900,520-y,'#f5daba',0)+
+        range(10).map(i=>rect(0,y+i*46,900,46,['#ffedcd55','#bc845710','#fff9ec24'][i%3],0)).join(''))+
+        fine('#c6986a42',range(35).map(j=>group((j*193)%900,y+16+(j*61)%400,1,
+            line('M0 0q18-4 42 0t35-1m-61 6h21'))).join(''))+'<g stroke="#d7ac85" stroke-width="1.1">'+
+        range(Math.ceil((520-y)/46)).map(j=>group(0,y+j*46,1,line('M0 0h900')+
+            range(5).map(k=>line('M'+(k*202+j%3*51)+' 0l-7 46')).join(''))).join('')+'</g>';
+}
+function pot(x,y,z){return group(x,y,z,shade(0,1,38,7)+group(0,-36,1,plant(0,0,1))+
+    fine('#cd7859',line('M-25-24h50M-24-20h48'))+pawPrint(0,-11,.53,'#fff1c9'))}
+function gardenBorder(){
+    const bank=range(22).map(i=>group(i*45,510+9*Math.sin(i),1,
+        flat(oval(0,6,40,16+i%4*3,i%2?'#9ac180':'#83b489')+
+        line('M-11 0q-16-34 2-23L0-6Q6-42 14-24L8 0Z','#75a475'))+
+        blossom(6,-6,.62+i%3*.13,[milk,'#ffb298','#ffdc99'][i%3]))).join('');
+    return bank+range(3).map(i=>group(33+i*20,195+i%2*8,.75,blossom(0,0,1,i%2?milk:rose))).join('');
+}
+function wallShelf(){
+    return group(279,140,1,shade(20,54,51,5)+rect(-18,45,91,9,wood,3)+
+        range(4).map(i=>group(-11+11*i,11+i%2*7,1,
+            rect(0,0,10,34-i%2*7,[sage,rose,milk,sky][i],1)+line('M1 6h8m-8 3h8'))).join('')+
+        group(52,43,.42,plant(0,-35,1))+vine(51,46,.42));
+}
+function warmth(y){
+    return group(0,y,1,flat(line('M44 0H212L367 270H164ZM360 0H546L668 270H478Z','#fffbe338')+
+        line('M56 0H92L219 270H180ZM390 0H454L570 270H512Z','#fffdf534')));
+}
+function gardenRoom(){
+    let art=flat(rect(0,0,900,520,'#d4ebee',0)+oval(785,63,38,38,'#ffe7a7')+
+        rect(0,154,900,370,'#cbdca4',0)+range(17).map(j=>oval(55*j,148,65,41+(j%4)*15,['#8bb899','#adcf99','#a2c39a'][j%3])).join('')+
+        line('M390 201H510L684 520H220Z','#f4e3bf'));
+    art+=flat(oval(64,46,76,15,milk)+oval(70,36,32,19,milk)+oval(855,84,66,12,milk)+oval(839,75,31,16,milk));
+    for(let i=0;i<18;i++)art+=group(i*54,134,1,line('M0 68V8L17 0L34 8V68Z',paper));
+    art+=rect(0,171,900,12,'#f2d8af',2)+shade(450,225,314,26)+rect(190,29,520,191,'#fff1d2')+
+        rect(182,204,536,20,'#cf936a',4)+windowPane(222,94,124,91)+windowPane(551,94,124,91)+
+        rect(380,56,140,170,'#b57658')+rect(389,65,122,160,'#96c4b1')+rect(403,82,94,85,'#d9eff0')+
+        pawPrint(450,129,1.55,'#8ebfad')+oval(492,184,6,6,honey)+
+        line('M368 218H530L554 248H344Z','#f5c99d')+rect(344,248,210,10,'#c98e65',2)+
+        range(16).map(i=>group(161+36*i,0,1,line('M0 0h36v62q-18 25-36 0Z',i%2?'#f1a08a':milk))).join('')+
+        rect(324,12,252,60,milk,20)+pawPrint(351,44,1,'#d48761')+pawPrint(550,44,1,'#d48761')+
+        '<text x="450" y="52" text-anchor="middle" stroke="none" fill="#795344" font-size="33" font-weight="bold">Cat Clinic</text>';
+    art+=flat(range(38).map(i=>group(i%2?12+i*5:882-i*5,232+(i*79)%282,1,line('M0 0l-6-10 7 6 6-9-3 13Z','#91b979'))).join(''));
+    art+=range(4).map(j=>group(450+(j%2?32:-30),298+j*60,1,
+        shade(0,4,55+j*6,16+j*2)+fine('#c5a380',oval(0,0,53+j*6,15+j*2,'#fff1d6'))+
+        pawPrint(j%2?-9:9,0,.62,'#ebd2b5'))).join('');
+    art+=vine(172,61,.64)+vine(696,61,.74)+
+        group(534,80,1,line('M0 0v19')+line('M-10 33Q-7 8 0 19Q9 17 10 33Z',honey)+oval(0,35,3,3,wood))+
+        group(710,86,.86,rect(0,0,52,5,wood,2)+line('M16 5v9M43 5v9')+rect(8,14,43,29,'#e7b589',4)+pawPrint(29,29,.74,paper));
+    art+=range(14).map(i=>blossom(i%2?18+i*14:882-i*13,225+i*19,.55+i%3*.18,i%3?paper:rose)).join('');
+    art+=pot(105,241,.98)+pot(293,237,.7)+pot(719,237,.96)+pot(668,254,.57)+pot(855,208,.64);
+    art+=group(58,256,1,shade(110,95,115,13)+[14,186].map(x=>rect(x,47,19,45,wood,3)).join('')+
+        rect(4,-9,212,24,'#da9d67',4)+rect(4,17,212,20,'#e7ac75',4)+
+        line('M5 38H215L225 59H-5Z','#f3bf85')+rect(-5,59,230,10,wood,2)+line('M0 48h219'));
+    art+=group(87,264,1,rect(-12,-19,54,47,'#d7e4c4',10)+fine('#9eb699',line('M-9-6h48M-9 5h48M-9 16h48M0-16v42M12-16v42M24-16v42'))+blossom(15,4,.78,milk));
+    art+=group(770,432,1,shade(0,0,106,14)+line('M-80-41H82L74 0H-72Z','#c98e69')+rect(-87,-49,173,13,'#edb08b')+
+        range(7).map(j=>group(-65+j*22,-51-j%2*11,1,line('M0 11V-12')+
+            flat(oval(0,-15,14,7,j%2?milk:rose)+oval(0,-15,7,14,j%2?milk:rose)+oval(0,-15,5,5,honey)))).join(''));
+    return art+gardenBorder();
+}
+function clinicRoom(model){
+    let art=flat(rect(0,0,900,520,'#deebd8',0))+floorboards(241)+warmth(241)+rect(0,231,900,19,'#cf946b',2)+
+        windowPane(39,44,205,147)+windowPane(361,41,194,128)+pot(60,313,1.28)+
+        group(300,78,1,oval(0,0,38,38,wood)+oval(0,0,33,33,paper)+flat(range(12).map(i=>oval(27*Math.sin(i*Math.PI/6),27*Math.cos(i*Math.PI/6),1.5,1.5,bark)).join(''))+line('M0-23V0L17 7')+oval(0,0,3,3,rose))+
+        wallShelf()+group(633,43,1,shade(106,271,122,14)+rect(0,0,213,268,'#fff4df')+rect(12,13,189,121,'#c6e1d9')+
+        [0,1].map(j=>group(0,j*54,1,range(5).map(i=>group(24+i*36,30-i%2*8,1,
+            rect(0,0,22,32+i%2*8,[milk,rose,sky][(i+j)%3],4)+rect(3,-5,16,6,honey,2)+rect(1,11,20,10,milk,1))).join('')+
+            rect(10,62,193,7,'#f3d09d',2))).join('')+line('M107 13v121M0 151h213M0 207h213M88 179h37m-37 55h37'))+
+        flat(oval(250,388,168,60,'#dfa985')+oval(250,383,166,57,'#f2b29a')+oval(250,382,148,47,'#ffd7af'))+
+        shade(531,441,228,27)+rect(369,330,326,105,'#fdf4db')+rect(390,365,284,52,'#f8e4bf')+
+        rect(490,377,86,9,wood)+line('M349 248H707L750 326H308Z','#a3d8ce')+rect(308,326,442,22,'#76b7ab')+
+        line('M374 259H679L703 312H345Z','#fff7e3')+pawPrint(425,391,1.15,'#eab795')+
+        group(793,414,1,rect(-39,-42,78,47,milk)+rect(-46,-55,92,14,sky)+line('M-13-24h26M0-37v26'));
+    art+=group(738,56,1,rect(-25,-14,50,27,milk,6)+flat(rect(-12,-4,24,8,'#cf7764',1)+rect(-4,-11,8,22,'#cf7764',1)))+
+        group(790,428,1,shade(0,1,64,9)+flat(oval(0,-4,48,7,'#986d4322')))+
+        fine('#cd9179',line('M360 304h329M382 267h285'))+
+        fine('#fcf0d7',line('M329 333h400'),2)+
+        group(613,297,.8,rect(-28,-20,62,28,sky,9)+rect(-31,-25,64,25,paper,9)+line('M9-24v22m6-22v22'))+
+        group(790,365,1,rect(-15,-12,30,13,milk,5))+
+        group(116,252,.65,rect(0,-64,63,70,paper,3)+rect(16,-69,31,11,wood,3)+pawPrint(31,-37,.94,sage)+line('M12-18h40M12-9h30'))+
+        group(622,32,.73,rect(-8,-9,45,21,'#dfa98a',4)+flat(oval(8,-11,15,7,sage)+oval(25,-12,14,9,'#73a88c'))+vine(-7,9,.85));
+    art+=group(303,392,1,shade(0,7,43,9)+oval(0,0,43,12,'#b4d7da')+oval(0,-2,36,9,milk));
+    if(model.slots[5]===9)art+=group(666,274,1,item(9));
+    return art;
+}
+function nestingBed(j,sku){
+    const [x,y]=beds[j],type=[0,1,2,0,2,1,0,1,2,1,2,0][j],
+        color=({
+            0:['#fff0c8','#f3b4a1','#b2d8c6','#eed3aa'],
+            3:['#f3ce77','#ffdb95','#f3b591','#f8e6ab'],
+            4:['#ebab99','#f7c39f','#f4e4cb','#d69880'],
+            10:['#c294b0','#d3acba','#dca5a5','#bcb7d6'],
+            12:['#dda472','#ecc274','#e8c1a8','#ffdfb4'],
+            13:['#92a4d3','#ffe4a8','#c7b9d8','#a8ccda']
+        })[sku][j%4];
+    let b=shade(0,10,61,12);
+    if(type===0)b+=rect(-54,-24,108,38,'#d59d75',11)+rect(-49,-29,98,36,color,12)+rect(-46,-26,20,31,milk,8);
+    if(type===1)b+=oval(0,-5,56,24,wood)+oval(0,-10,55,22,color)+oval(0,-8,46,15,'#fff0d9');
+    if(type===2)b+=line('M-51 8Q-68-21-38-22Q-3-31 45-18Q64-6 48 10Q-3 21-51 8Z',color)+
+        '<g stroke-dasharray="4 4" stroke="#ba8c70">'+oval(0,-3,44,13,'none')+'</g>';
+    if(type===1)b+=fine('#ffe8bf',range(9).map(i=>line('M'+(-40+i*10)+' '+(10-Math.pow(i-4,2)*.35)+'l3 5')).join(''));
+    if(type===0)b+=fine('#ffffffb8',line('M-14-26h48M-14 3h50'));
+    if(sku===13)b+=group(36,-4,.64,flat(line('M0-12L3-3L12 0L3 3L0 12L-3 3L-12 0L-3-3Z',milk)));
+    else if(type===0)b+=line('M28-28V6m6-34V6');
+    return group(x,y,1,b);
+}
+function wardRoom(model,cats) {
+    const cap=capacity(model),sku=model.slots[0], props=toysFor(model);
+    let bg=flat(rect(0,0,900,520,'#f9dfc5',0))+floorboards(102)+warmth(102)+rect(0,94,900,10,'#d49c70',1)+
+        windowPane(93,4,143,69)+windowPane(386,4,143,69)+windowPane(677,4,143,69)+
+        group(42,69,.65,plant(0,0,1))+group(855,69,.65,plant(0,0,1))+
+        group(301,42,.86,rect(-37,-28,74,57,wood,3)+rect(-31,-22,62,45,paper,1)+pawPrint(0,2,1.2,rose))+
+        group(605,42,.9,rect(-34,-26,68,54,wood,3)+rect(-28,-20,56,42,paper,1)+line('M-10 10Q-27-6-13-11L0-4L13-11Q27-6 10 10Z',sage));
+    bg+=fine('#b48c64',line('M238 1Q309 43 383 0M531 0Q608 41 678 1'))+
+        [255,280,306,330,359,548,577,602,628,657].map((x,i)=>group(x,[9,17,21,19,12][i%5],.77,
+            fine('#c99256',oval(0,3,5,6,'#ffe9a1')))).join('')+
+        flat(oval(458,204,82,11,'#ffeece44'));
+    if(cap<=8)bg+=flat(oval(444,218,285,70,'#f1c099')+oval(444,218,272,62,'#f9cfac'))+
+        '<g stroke="#d49170" stroke-width="1.25" stroke-dasharray="4 6">'+oval(444,218,264,56,'none')+'</g>';
+    // Folded blankets and a reading lamp make use of unopened alcoves.
+    if(cap<9)bg+=group(83,141,1,shade(0,16,55,9)+rect(-42,-33,84,48,'#d7a67a',5)+
+        rect(-47,-38,94,12,'#ba875d',2)+oval(0,-18,5,4,honey)+
+        line('M0-38v-26M-20-64L-11-89H11L20-64Z','#ffde97'));
+    if(cap<11)bg+=group(793,144,1,shade(0,11,53,8)+
+        range(3).map(i=>group(i%2*4,-i*14,1,rect(-39,-6,78,15,[sage,paper,rose][i])+
+            line('M-25-3v10m5-10v10'))).join(''));
+    if(cap<5)bg+=pot(88,266,.81);
+    bg+=range(cap).map(j=>nestingBed(j,sku)).join('')+
+        line('M0 302H900V321H0Z','#c18b64')+rect(0,298,900,10,'#f7c88e',2)+
+        line('M376 301H524L547 334H353Z','#f2c397')+rect(353,334,194,10,'#c7895e',2)+
+        flat(oval(451,426,345,82,'#a5cabc')+oval(451,426,332,75,'#d2e7d6'))+
+        '<g stroke="#82b2a1" stroke-dasharray="5 6">'+oval(451,426,321,69,'none')+'</g>'+pawPrint(450,422,2.1,'#b4d7c6');
+    bg+=fine('#9abbac',range(13).map(i=>group(204+i*41,426+61*Math.sqrt(1-Math.pow((i-6)/7,2)),1,line('M-5-3l5 4 5-4'))).join(''));
+    bg+=group(74,479,.86,sku===4||sku>=12?group(0,0,1,item(sku)):
+        oval(0,6,40,9,'#c28f69')+oval(0,0,40,9,paper)+flat(oval(0,-1,31,6,'#adcecf')))+
+        group(818,362,.8,model.slots[4]>=0?item(model.slots[4]):plant(0,0,.79));
+    props.forEach((p,j)=>{
+        if(p!==undefined&&!cats.some(c=>c.station===j))bg+=at(playSpots[j],103,playProp(p));
+    });
+    return bg;
+}
+
+// Session-only composition. Never advance the gameplay RNG or change the reserved capacity.
+const sessionRandom={seed:Date.now()>>>0};
+const mixArt=a=>shuffle(a.slice(),()=>rand(sessionRandom));
+let compositionOwner=null, assignments=new Map(), affection={key:-1,until:0};
+function beingPetted(e){return affection.key===e.key && s.savedAt<affection.until}
+function compose(){
+    if(compositionOwner!==s){assignments.clear();compositionOwner=s}
+    const props=toysFor(s);
+    for(const [key,a] of assignments){
+        const e=s.list.find(x=>x.key===key);
+        if(!e||a.id!==e.id||(!e.phase)!==(a.garden!==undefined))assignments.delete(key);
+        else if(a.station>=0 && props[a.station]!==a.form){
+            const replacement=props[a.station];
+            if(replacement!==undefined){
+                a.form=replacement;a.object=s.slots[(a.station+1)/2];
+            }else{
+                a.station=-1;a.object=-1;a.form=a.rest;
+            }
+        }
+    }
+    const used=field=>new Set([...assignments.values()].map(a=>a[field]));
+    const free=(n,field)=>mixArt(range(n).filter(x=>!used(field).has(x)));
+    const pending=s.list.filter(e=>!assignments.has(e.key)||(e.phase>=2&&!assignments.get(e.key).settled));
+    for(const e of mixArt(pending)){
+        let a=assignments.get(e.key);
+        if(!a){
+            if(!e.phase){
+                const garden=free(gardenSpots.length,'garden')[0];
+                const forms=[[1,4,15,16],[4,15,16],[2,3,6,0],[4,1,6],[5,1,2],[4,15,16]][garden];
+                assignments.set(e.key,{id:e.id,garden,form:mixArt(forms)[0]});
+                continue;
+            }
+            const rest=mixArt([...restPoses,restPoses[e.id%restPoses.length]])[0];
+            a={id:e.id,bed:free(capacity(s),'bed')[0],rest,form:rest,station:-1,object:-1,settled:false};
+            assignments.set(e.key,a);
+        }
+        if(e.phase<2||a.settled)continue;
+        a.settled=true;
+        const available=free(props.length,'station').filter(j=>props[j]!==undefined);
+        const preferred=available.find(j=>j%2 && s.slots[(j+1)/2]===likes(e.id));
+        const count=[...assignments.values()].filter(b=>b.station>=0).length;
+        const quota=Math.ceil(ward(s).length*.45);
+        if(available.length && count<quota && (preferred!==undefined||(count===0&&ward(s).length>1)||rand(sessionRandom)<(e.phase===3 ? .8 : .59))){
+            a.station=preferred??available[0];
+            a.form=props[a.station];
+            a.object=a.station%2?s.slots[(a.station+1)/2]:-1;
+        }
+    }
+}
+function wardLayout(residents){
+    return residents.map(e=>{
+        const {bed,station,form,object}=assignments.get(e.key);
+        return {id:e.id,pos:bed,station,form,object,pose:e.pose===10?10:0,
+            ...(beingPetted(e)?{reaction:2}:{})};
+    });
+}
+function artPoint(c){return c.station<0?beds[c.pos]:playSpots[c.station]}
+function sceneSize(r){return [107,137,95][r]}
+function locationOf(c,r){return r===0?gardenSpots[c.garden]:r===1?[520,301]:artPoint(c)}
+function diorama(r,model,cats,photo=false){
+    const backdrop=r===0?gardenRoom():r===1?clinicRoom(model):wardRoom(model,cats);
+    let art=backdrop;
+    if(r===1){
+        art+=at([239,387],153,catArt(30,4,0,mood===1));
+        if(patient())art+=group(278,343,.50,toolArt(patient().plan[patient().step]));
+    }
+    for(const c of cats){
+        const point=locationOf(c,r);
+        art+=at(point,sceneSize(r),catArt(c.id,c.form,photo?0:c.phase,c.reaction===2,c.pose===10));
+    }
+    return svg(art,900,520).replace('<svg ','<svg class="diorama" ');
+}
+let previousArt='';
+function paintScene(){
+    const scene=$('scene'), patients=room===0?waiting(s):room===1?[patient()].filter(Boolean):ward(s);
+    const cats=room===2?wardLayout(patients):patients.map(e=>{
+        const spot=assignments.get(e.key);
+        return {id:e.id,garden:spot.garden,form:room===1?1:spot.form,reaction:beingPetted(e)?2:0};
+    });
+    cats.forEach((c,j)=>{c.phase=patients[j].phase;c.key=patients[j].key});
+    const advice=room===1&&patient()?cures[patient().plan[patient().step]]:'Ti aspetto!';
+    const signature=JSON.stringify([room,cats,s.level,s.slots,advice,mood]);
+    if(previousArt===signature)return;
+    previousArt=signature;
+    scene.className=['garden','consult','ward'][room];
+    const focused=scene.contains(document.activeElement)?document.activeElement.dataset.v:null;
+    scene.innerHTML=diorama(room,s,cats)+(room===1?'<div class="bubble">Egidio · '+advice+'</div>':'')+
+        cats.map(c=>{
+            const [x,y]=locationOf(c,room);
+            const label=names[c.id]+' · '+moods[c.form]+[' · In attesa',' · In cura',' · In guarigione',' · Pronto'][c.phase];
+            return '<button class="cat" data-a="cat" data-v="'+c.key+'" aria-label="'+label+'" title="'+label+
+                '" style="left:'+x/9+'%;top:'+(y-sceneSize(room)*.32)/5.2+'%"></button>';
+        }).join('');
+    if(focused)scene.querySelector('[data-v="'+focused+'"]')?.focus({preventScroll:true});
+}
+
+function extras() { return row(btn('shop', 'Negozio') + btn('book', 'Cattomatic ' + s.seen.length + '/30') + btn('album', 'Album')); }
+
+function toolArt(i) {
+    let shapes = [rect(20, 34, 60, 32, '#ffd397') + line('M37 35v30m26-30v30M43 50h14m-7-7v14'), rect(29, 28, 42, 55, pink) + rect(33, 15, 34, 16, paper) + rect(30, 42, 40, 25, paper) + line('M43 54h14m-7-7v14'), rect(29, 35, 43, 48, mint) + line('M50 35V17H74M37 17h17M41 59h18m-9-9v18'), line('M50 10Q-6 79 50 84Q106 79 50 10Z', '#9cdcef') + line('M33 59q0 11 12 13'), rect(43, 49, 14, 39, wood) + rect(28, 9, 44, 55, pink, 20) + range(9).map(j => oval(40 + j % 3 * 10, 24 + Math.floor(j / 3) * 12, 2, 3, paper)).join(''), line('M32 44h36v39H32ZM39 44L47 10H53L61 44Z', '#b7dcfc') + rect(31, 36, 38, 12, paper) + oval(50, 64, 10, 6, paper) + oval(50, 64, 3, 4, ink)];
+    return shapes[i];
+}
+function tools(i) {
+    return '<span class="tool">' + svg(toolArt(i)) + '</span>' + cures[i];
+}
+const cache = {};
+
+function put(k, v) { if (cache[k] !== v) {
+    $(k).innerHTML = v;
+    cache[k] = v;
+} }
+
+function nextGoal(){
+    const next=CONFIG.levels[s.level];
+    if(!next)return '<p>Livello massimo · 12 letti disponibili</p>';
+    const missing=[next[0]-s.xp,next[1]-s.coins,next[2]-s.cc]
+        .map((n,j)=>n>0?n+' '+['XP','monete','Cat Coin'][j]:'').filter(Boolean);
+    return '<div class="progress"><span style="width:'+Math.min(100,s.xp/next[0]*100)+'%"></span></div>'+
+        (missing.length?'Per salire mancano '+missing.join(', '):'Puoi ampliare la clinica!');
+}
+function clinicTip(e,w,n){
+    if(n && room===2)return 'Tocca un’impronta verde per dimettere il gatto. Puoi anche scattare una foto prima del saluto.';
+    if(room===2&&w.length)return 'Tocca un gatto per vedere il tempo residuo, accarezzarlo o scattare una foto.';
+    if(room===1&&e)return 'Egidio suggerisce '+cures[e.plan[e.step]]+'. Le cure sono gratuite.';
+    if(room===0&&active(s).length>=capacity(s))return n?'La clinica è piena. In degenza puoi dimettere i gatti pronti.':
+        e?'Tutti i posti sono riservati. Completa le cure in corso.':'Tutti i posti sono occupati. Controlla i tempi in degenza.';
+    if(room===0&&!waiting(s).length)return 'I pazienti arrivano da soli. Puoi visitare le altre stanze.';
+    if(room===1&&w.length)return 'Le cure sono terminate. Puoi visitare la degenza.';
+    return 'Tocca un gatto in accettazione per prenderlo in carico.'+(s.first?' Il primo ricovero dura solo 30 secondi.':'');
+}
+function draw(refresh = true) {
+    let e = patient(), w = ward(s), n = w.filter(x => x.phase === 3).length;
+    put('hud', '<b>Cat Clinic</b> Liv. ' + s.level + ' · ' + s.xp + ' XP · ' + s.coins + ' monete · ' + s.cc + ' Cat Coin' + extras() + btn('settings', 'Opzioni'));
+    put('nav', btn('room', '‹', room - 1, '', !room) + rooms.map((r, i) => btn('room', r + (i === 2 && n ? ' • ' + n : ''), i, i === room ? 'on' : '')).join('') + btn('room', '›', room + 1, '', room === 2));
+    paintScene();
+    put('panel', (room + 1) + '/3 · ' + active(s).length + '/' + capacity(s) + ' posti riservati · ' + (room === 0 ? waiting(s).length + '/4 in attesa' + (waiting(s).length < 4 ? ' · Arrivo ' + clock(s.next - s.savedAt) : '') : room === 1 ? (e ? names[e.id] + ' · ' + e.step + '/' + e.plan.length + ' · Egidio suggerisce ' + cures[e.plan[e.step]] + ' (' + symptoms[e.plan[e.step]] + ')' : 'Nessuno in cura') + row(cures.map((_, i) => btn('tool', tools(i), i, e&&e.plan[e.step]===i?'suggested':'', !e)).join('')) + s.list.filter(x => x.phase === 1).map(x => names[x.id]).join(' → ') : n + ' pronti' + wardActions()));
+    $('hint').textContent = msg || clinicTip(e,w,n);
+    $('status').classList.toggle('warning',!!saveWarning);
+    if (page && (refresh || page === 'cat' || page==='rounds'))
+        show();
+}
+let lastSave = 0;
+
+function wardActions() {
+    return ward(s).length?'<div class="wardMenu">'+btn('snap','Foto di gruppo',0)+btn('rounds','Giro visite')+'</div>':'';
+}
+function roundsView(){
+    const patients=ward(s).sort((a,b)=>a.end-b.end);
+    return '<b>Giro visite</b>Apri una scheda per una foto o una dimissione.'+
+        '<div class="clinicList">'+patients.map(e=>{
+            const ready=e.phase===3, remaining=e.end+CONFIG.window-s.savedAt;
+            const label=ready?(remaining>=0?'Pronto · bonus per '+clock(remaining):'Pronto · bonus scaduto'):
+                'Guarigione fra '+clock(e.end-s.savedAt);
+            return btn('cat',portrait(e.id,assignments.get(e.key)?.form??4,e.phase)+'<span>'+names[e.id]+'<small>'+label+'</small></span>',e.key,ready?'go':'');
+        }).join('')+'</div>';
+}
+function guideView(){
+    return '<b>La guida di Egidio</b><div class="guide">'+
+        '<h3>1 · Accogli</h3><p>Tocca un gatto in giardino e scegli Prendi in carico. Un letto viene riservato subito. In attesa possono esserci quattro gatti.</p>'+
+        '<h3>2 · Cura</h3><p>Segui il suggerimento verde sullo strumento. Non consumi monete e puoi riprovare. Dopo l’ultima cura il paziente va in degenza.</p>'+
+        '<h3>3 · Fotografa e saluta</h3><p>Il primo ricovero dura 30 secondi. I successivi durano 4 o 8 ore, anche a pagina chiusa. Il cerotto indica il recupero e la zampina verde indica che il gatto è pronto. Puoi tenere 200 foto.</p>'+
+        '<p>Ogni dimissione vale 100 monete e 10 XP. Entro 24 ore dalla guarigione ricevi altre 25 monete e 1 Cat Coin. Se arrivi dopo, il gatto resta in salute.</p>'+
+        '<h3>4 · Scopri</h3><p>Apri il Cattomatic e tocca i punti interrogativi. Compra gli oggetti suggeriti nel negozio e assegnali a una postazione per attirare nuovi gatti. Al secondo saluto ogni gatto lascia un ricordino nel diario.</p>'+
+        '<h3>Comandi e backup</h3><p>Scorri sullo sfondo oppure usa le frecce o WASD. Esporta un JSON prima di spostare il file o cambiare browser. Il salvataggio è locale e non si sincronizza tra dispositivi.</p></div>'+btn('settings','Opzioni');
+}
+
+
+function show() {
+    let e = s.list.find(x => x.key === id), body = '';
+    if (page === 'cat' && e) {
+        let full = active(s).length >= capacity(s);
+        const happy=beingPetted(e), spot=assignments.get(e.key);
+        const form=e.phase===1?1:spot.form;
+        const picture=svg(catArt(e.id,form,0,happy,e.phase>=2&&e.pose===10));
+        const greeting=s.stats[e.id][1]?'Bentornato, '+names[e.id]+'!':'In attesa';
+        const activity=happy?'Fa le fusa…':e.phase===0?greeting:e.phase===1?'In cura':moods[form];
+
+        body='<b>'+names[e.id]+'</b>'+btn('pet',picture+'Accarezza',e.key,happy?'pet active':'pet')+
+            '<div class="petHint" role="status">'+activity+'</div>';
+        if(e.phase===0)body+=row(btn('accept',full?'Posti esauriti · libera un letto':'Prendi in carico',id,'go',full));
+        if(e.phase>=2){
+            const [coins,cc]=reward(e,s.savedAt);
+            body+= e.phase===2?'Guarigione fra <span id="remaining">'+clock(e.end-s.savedAt)+'</span>'+
+                (e.end-e.start===CONFIG.quick?' · Tutorial 30 s':''):
+                row(btn('out','Dimetti · +'+coins+' monete'+(cc?' · +1 Cat Coin':''),id,'go'));
+            body+='<p>'+(cc?'Bonus disponibile ancora per <span id="bonusTime">'+clock(e.end+CONFIG.window-s.savedAt)+'</span>':
+                'Bonus scaduto · '+CONFIG.pay+' monete')+'</p>'+photoButton(e);
+        }
+    }
+    else if(page==='rounds')body=roundsView();
+    else if(page==='guide')body=guideView();
+    else if (page === 'settings')
+        body = '<b>Opzioni</b>'+btn('guide','Guida di Egidio') + (saveWarning ? '<p role="alert">'+saveWarning+'</p>'+btn('retry','Riprova salvataggio') : '') + '<p>Le cure sono gratuite. Un giorno clinico dura 4 ore. Dimetti entro 24 ore dalla guarigione per il bonus.</p>' + preferences() + row(btn('export', 'Esporta JSON')+(locked&&stored?btn('original','Scarica dati originali'):'') + btn('import', 'Importa JSON') + (DEBUG_ENABLED ? btn('debug', 'Debug') : ''));
+    else if (page === 'debug')
+        body = '<b>Debug · modifica questa partita</b>' + row(['+4 ore', '+24 ore', '+1000 monete', '+10 Cat Coin', '+100 XP', 'Genera', 'Sblocca tutto', 'Ispeziona', 'Reset'].map((l, i) => btn('dbg', l, i)).join('') + ward(s).filter(x => x.phase === 2).map(x => btn('heal', 'Guarisci ' + names[x.id], x.key)).join(''));
+    else
+        body = more();
+    let html = body + '<div class="exit">'+btn('close','Chiudi')+'</div>';
+    // Keep focus and the pet animation intact while countdowns advance.
+    if(page==='rounds' && modal.open && cache.modal?.replace(/\d+:\d{2}:\d{2}/g,'')===html.replace(/\d+:\d{2}:\d{2}/g,'')){
+        const sorted=ward(s).sort((a,b)=>a.end-b.end);
+        modal.querySelectorAll('.clinicList small').forEach((el,j)=>{
+            const x=sorted[j];
+            if(x.phase===2)el.textContent='Guarigione fra '+clock(x.end-s.savedAt);
+            else if(x.end+CONFIG.window>=s.savedAt)el.textContent='Pronto · bonus per '+clock(x.end+CONFIG.window-s.savedAt);
+        });
+        return;
+    }
+    if(page==='cat' && modal.open && e){
+        const omitTime=str=>str?.replace(/\d+:\d{2}:\d{2}/g,'');
+        if(omitTime(cache.modal)===omitTime(html)){
+            if($('remaining'))$('remaining').textContent=clock(e.end-s.savedAt);
+            if($('bonusTime'))$('bonusTime').textContent=clock(e.end+CONFIG.window-s.savedAt);
+            return;
+        }
+    }
+    if (cache.modal !== html || !modal.open) {
+        const focus=modal.contains(document.activeElement)?document.activeElement.dataset:null;
+        const oldScroll=modal.scrollTop;
+        modal.innerHTML = html;
+        cache.modal = html;
+        if (focus?.a){
+            const same=[...modal.querySelectorAll('button')].find(b=>b.dataset.a===focus.a&&b.dataset.v===focus.v);
+            same?.focus({preventScroll:true});
+        }
+        modal.scrollTop=oldScroll;
+    }
+    if (!modal.open) {
+        modal.showModal();
+        modal.scrollTop = 0;
+    }
+}
+
+function preferences() { return row(btn('music', 'Musica ' + (s.music ? 'sì' : 'no')) + btn('sound', 'Effetti ' + (s.sound ? 'sì' : 'no'))); }
+const photosPerPage = 6;
+let albumPage = 0, filter = -1, detail = 0, owned = false;
+const pic = (i, width = 112) => '<div style="width:' + width + 'px;max-width:100%;margin:auto">' + portrait(i) + '</div>';
+
+function snapshot(a) {
+    if(a.cats.every(c=>c.form!==undefined))return '<div class="snap">'+diorama(2,a,a.cats,true)+'</div>';
+    const occupied=a.cats.flatMap(c=>c.pose===7?['meal']:c.toy>0?[c.toy]:[]);
+    return '<div class="snap">' + legacyScenery(a, 2, occupied) + a.cats.map(c => '<span style="left:' + (c.x ?? posX(c.pos,c.pose)) + '%;top:' + (c.y ?? posY(c.pos,c.pose)) + '%">' + legacyPortrait(c.id, c.pose, 0, a.slots,c.toy,c.reaction) + '</span>').join('') + '</div>'; }
+
+// Keepsakes are derived from completed visits and never affect rewards.
+function keepsake(i) {
+    return ['Nastro', 'Bottone', 'Sassolino', 'Campanello', 'Fiocco'][i%5] + ' ' +
+        ['di menta', 'di miele', 'di luna', 'di pesca', 'di neve', 'di mare'][Math.floor(i/5)];
+}
+
+function historyView(){
+    const entries=s.history.map(r=>'<div class="record">'+portrait(r.id)+
+        '<span><strong>'+names[r.id]+'</strong>'+(r.debug?' · Debug':'')+
+        '<small>'+new Date(r.time).toLocaleString('it-IT')+'</small><small>'+
+        (r.punctual?'125 monete · 1 Cat Coin':'100 monete')+' · 10 XP</small></span></div>').join('');
+    return '<b>Ultime dimissioni</b>'+(entries||'<p>Qui compariranno le prossime dimissioni.</p>')+
+        '<p>Il registro conserva le ultime 50 dimissioni. Le date includono il tempo virtuale di Debug.</p>'+btn('diary','Diario');
+}
+function diary() {
+    let d = s.stats.reduce((n, a) => n + a[1], 0);
+    return '<b>Diario</b>'+row(btn('history','Ultime dimissioni')) + (s.debug ? 'Debug utilizzato · ' : '') + d + ' dimissioni' + '<details><summary>Ricordini · ' + s.stats.filter(a=>a[1]>=2).length +
+        '/30</summary>Ogni gatto lascia un pensiero alla seconda dimissione.' +
+        s.stats.map((a,i)=>a[1]>=2?'<p>'+names[i]+' · '+keepsake(i)+'</p>':'').join('')+'</details>' + [1, 10, 50, 100].map(n => '<p>' + (d >= n ? '✓ ' : '○ ') + n + (n === 1 ? ' dimissione' : ' dimissioni') + '</p>').join('') + [[s.level === 10, 'Livello 10'], [s.seen.length === 30, '30 scoperte'], [s.milestones.includes(0), 'Fotografa la corona rara'], [s.milestones.includes(1), 'Foto di quattro amici']].map(([ok, l]) => '<p>' + (ok ? '✓ ' : '○ ') + l + '</p>').join('') + btn('book', 'Cattomatic');
+}
+
+let selectedSku=-1;
+function productCard([label,level,m,k,c=0],i) {
+    const have=s.inventory.includes(i), j=s.slots.indexOf(i);
+    if(owned&&!have)return '';
+    const price=m+' monete'+(c?' · '+c+' Cat Coin':'');
+    const choices=slotNames.map((name,h)=>{
+        if(!allowed(s,i,h)||h===j)return '';
+        if(j>=0 && s.slots[h]<0)return '';
+        return btn('equip',(j>=0?'Scambia · ':'Usa · ')+name,i*10+h);
+    }).join('');
+    const locked=level>s.level, poor=s.coins<m||s.cc<c;
+    let action=have?(j>=0?'<strong>In uso · '+slotNames[j]+'</strong>':'<small>In inventario</small>')+row(choices):
+        row(btn('buy', (locked?'Liv. '+level+' · ':poor?'':'Compra · ')+price,i,'go',locked||poor));
+    const remaining=names.filter((_,id)=>id>=12 && likes(id)===i && !s.seen.includes(id)).length;
+    const hint=i===11?'Leggendario a 13.500 XP o dopo 60 giorni':
+        remaining?'Da scoprire · '+remaining:i<2?'Arredo iniziale':i>=12?'Arredo di prestigio':'Scoperte completate';
+    return '<div id="sku'+i+'" class="store'+(selectedSku===i?' chosen':'')+'">'+
+        '<div class="art">'+svg(group(50,62,.7,item(i)))+'</div><strong>'+label+'</strong>'+
+        '<small>'+['Letto','Gioco','Decoro','Strumento'][k]+' · Liv. '+level+'</small><small>'+hint+'</small>'+action+'</div>';
+}
+function storeView(){
+    const l=s.level,u=CONFIG.levels[l];
+    const upgradeButton=!u?'':row(btn('up','Liv. '+(l+1)+' · '+s.xp+'/'+u[0]+' XP · '+u[1]+
+        ' monete · '+u[2]+' Cat Coin','','go',s.xp<u[0]||s.coins<u[1]||s.cc<u[2]))+
+        'Posti al prossimo livello · '+u[3];
+    return '<b>Clinica · Liv. '+l+'</b>'+s.coins+' monete · '+s.cc+' Cat Coin'+
+        upgradeButton+nextGoal()+row(btn('shop','Negozio',0,!owned?'on':'')+
+        btn('shop','Inventario',1,owned?'on':''))+
+        '<small>Usa un oggetto per attirare nuovi gatti. Terzo gioco dal livello 5.</small>'+
+        '<div class="shopCards">'+catalog.map(productCard).join('')+'</div>';
+}
+
+
+function albumView() {
+    const ids = range(s.album.length).reverse().filter(i =>
+        filter < 0 || s.album[i].cats.some(c => c.id === filter));
+    const pages = Math.ceil(ids.length / photosPerPage);
+    albumPage = Math.max(0, Math.min(albumPage, pages - 1));
+    const from = albumPage * photosPerPage;
+    const controls = pages > 1 ? row(
+        btn('turnPage','‹',albumPage-1,'',albumPage===0) +
+        'Pagina '+(albumPage+1)+' di '+pages +
+        btn('turnPage','›',albumPage+1,'',albumPage===pages-1)) : '';
+    const options = s.seen.map(i => '<option value="'+i+'" '+
+        (filter===i?'selected':'')+'>'+names[i]+'</option>').join('');
+    const cards = ids.slice(from,from+photosPerPage).map(i => {
+        const a = s.album[i];
+        return btn('photo', snapshot(a) + new Date(a.time).toLocaleDateString('it-IT') +
+            ' · ' + (a.cats.length===1 ? names[a.cats[0].id] : a.cats.length+' gatti'), i);
+    }).join('');
+    return '<b>Album · '+s.album.length+'/200</b>' +
+        '<label>Filtra <select id="filter"><option value="-1">Tutti</option>'+options+'</select></label>' +
+        controls + (cards ? '<div class="grid photos">'+cards+'</div>' :
+        '<p>'+ (filter<0?'Scatta una foto in degenza.':'Nessuna foto di '+names[filter]+'.')+'</p>');
+}
+
+function more() {
+    if (page === 'shop')
+        return storeView();
+    if(page==='history')return historyView();
+    if (page === 'diary')
+        return diary();
+    if (page === 'book')
+        return '<b>Cattomatic · ' + s.seen.length + '/30</b>' + btn('diary', 'Diario e traguardi') + '<div class="grid">' + names.map((n, i) => btn('bio', s.seen.includes(i) ? portrait(i) + n : '<div class="ghost">' + portrait(0) + '</div>?', i)).join('') + '</div>';
+    if (page === 'bio') {
+        let i = detail;
+        return (s.seen.includes(i) ? pic(i, 170) + '<b>' + names[i] + '</b>' + rarity[tier(i)] + ' · ' + ['Ama le coccole', 'Ha un debole per i nascondigli', 'Segue ogni rumore', 'Sogna grandi avventure', 'Adora il sole', 'Fa le fusa nel sonno'][i % 6] + '<p>Preferisce ' + catalog[likes(i)][0] + '</p>Cure ' + s.stats[i][0] + ' · Dimissioni ' + s.stats[i][1] + (s.stats[i][1]>=2?'<p>Ricordino · '+keepsake(i)+'</p>':'') + row(btn('album', 'Foto', i + 1)) : '<b>?</b>Indizio · ' + clue(i) + (i>=12?row(btn('findItem','Mostra nel negozio',likes(i))):'')) + row(btn('book', 'Cattomatic'));
+    }
+    if (page === 'album') return albumView();
+    if (page === 'photo') {
+        let a = s.album[detail];
+        return snapshot(a) + '<p>' + new Date(a.time).toLocaleString('it-IT') + '</p>' + a.cats.map(c => names[c.id] + (c.pose === 10 ? ' ★' : '')).join(', ') + row(btn('album', 'Album', filter + 1) + btn('delete', 'Elimina'));
+    }
+    return '';
+}
+document.onchange = e => { if (e.target.id === 'filter') {
+    albumPage = 0;
+    filter = +e.target.value;
+    show();
+} };
+
+function photoButton(e) { return btn('snap', 'Scatta foto', e.key); }
+// Original Web Audio synthesis, scheduled from the shared tick
+let ctx, track, effects, beat = 0, nextNote = 0;
+
+function tone(freq, to, len, vol, delay = 0, bus = effects, type = 'sine') {
+    let o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + delay;
+    o.type = type;
+    o.frequency.value = freq;
+    o.frequency.exponentialRampToValueAtTime(to, t + len * .72);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + .04);
+    g.gain.exponentialRampToValueAtTime(.0001, t + len);
+    o.connect(g).connect(bus);
+    o.start(t);
+    o.stop(t + len);
+}
+
+function audioTick() {
+    try {
+        if (!ctx)
+            return;
+        if (document.hidden) {
+            ctx.suspend().catch(() => { });
+            return;
+        }
+        if (ctx.state === 'suspended')
+            ctx.resume().catch(() => { });
+        track.gain.setTargetAtTime(s.music ? 1 : 0, ctx.currentTime, .008);
+        effects.gain.setTargetAtTime(s.sound ? 1 : 0, ctx.currentTime, .008);
+        if (!s.music)
+            return;
+        nextNote = Math.max(ctx.currentTime, nextNote);
+        while (nextNote < ctx.currentTime + 1.3) {
+            let base = [196, 164.81, 130.81, 146.83][Math.floor(beat / 8) % 4], f = base * [2, 3, 3.75, 3, 4.5, 3.75, 3, 2.25][beat % 8], d = nextNote - ctx.currentTime;
+            tone(f, f, 1.7, .036, Math.max(0, d), track);
+            if (beat % 4 === 0)
+                tone(base, base, 2.8, .046, Math.max(0, d), track);
+            beat++;
+            nextNote += .54;
+        }
+    }
+    catch { }
+}
+
+function sound(k) {
+    try {
+        if (document.hidden)
+            return;
+        if (!ctx && k === 'tap' && (s.music || s.sound)) {
+            ctx = new AudioContext();
+            track = ctx.createGain();
+            track.connect(ctx.destination);
+            effects = ctx.createGain();
+            effects.connect(ctx.destination);
+        }
+        if (!ctx || !s.sound)
+            return;
+        if(k==='purr'){
+            for(let j=0;j<35;j++)tone(83,51,.105,.052,j*.046);
+        }
+        else if (k === 'meow') {
+            tone(490, 860, .16, .07, 0, effects, 'triangle');
+            tone(822, 365, .49, .06, .12, effects, 'triangle');
+            for (let j = 0; j < 20; j++)
+                tone(69, 43, .12, .046, .52 + j * .049);
+        }
+        else if (k !== 'tap')
+            ({ care: [660, 880], new: [523, 784, 1046], buy: [988, 1318] }[k] || []).forEach((f, i) => tone(f, f, .34, .06, i * .11));
+    }
+    catch { }
+}
+
+function extraAction(a, v, e, t) {
+    if(a==='shop')selectedSku=-1;
+    if(a==='findItem' && int(v,catalog.length-1)){
+        selectedSku=v;
+        page='shop';
+        owned=false;
+        return;
+    }
+    if (a === 'turnPage' && page === 'album') {
+        albumPage = v;
+        modal.scrollTop = 0;
+        return;
+    }
+    if (a === 'album' && page !== 'photo') albumPage = 0;
+    if (['shop', 'book', 'album', 'photo', 'bio', 'diary','rounds','guide','history'].includes(a)) {
+        page = a;
+        detail = v;
+        if (a === 'shop')
+            owned = !!v;
+        if (a === 'album')
+            filter = v - 1;
+        modal.scrollTop = 0;
+    }
+    else if (a === 'snap') {
+        if (s.album.length >= 200)
+            return alert('Album pieno. Elimina una foto per fare spazio.');
+        const residents=ward(s);
+        let cats = wardLayout(residents).filter(c => !v || c.id === e?.id);
+        if (!cats.length)
+            return;
+        if (cats.length >= 4 && !s.milestones.includes(1))
+            s.milestones.push(1);
+        if (cats.some(c => c.pose === 10) && !s.milestones.includes(0))
+            s.milestones.push(0);
+        s.album.push({ cats, time: t, slots: s.slots.slice(), level: s.level, palette: 1 });
+        filter = -1;
+        albumPage = 0;
+        detail = s.album.length - 1;
+        page = 'photo';
+        sound('care');
+    }
+    else if (a === 'delete' && page === 'photo' && confirm('Eliminare questa foto?')) {
+        s.album.splice(detail, 1);
+        page = 'album';
+    }
+    else if (a === 'buy' && buy(s, v) || a === 'equip' && equip(s, Math.floor(v / 10), v % 10) || a === 'up' && upgrade(s))
+        sound('buy');
+}
+
+function closePage() { page = ''; modal.close(); }
+
+function debug(i, e, t) {
+    if (i === 7) {
+        modal.querySelector('pre')?.remove();
+        let p = document.createElement('pre');
+        p.textContent = JSON.stringify({ CONFIG, s }, null, 2);
+        modal.append(p);
+        p.scrollIntoView();
+        return;
+    }
+    if (i === 8) {
+        if (!confirm('Azzerare la partita?'))
+            return;
+        affection={key:-1,until:0};
+        s = fresh(Date.now(), Date.now() >>> 0);
+        locked = false;
+        stored = undefined;
+        room = 0;
+        closePage();
+        return;
+    }
+    s.debug = true;
+    if (i < 2)
+        s.offset += [4, 24][i] * H;
+    else if (i === 2)
+        s.coins += 1000;
+    else if (i === 3)
+        s.cc += 10;
+    else if (i === 4)
+        s.xp += 100;
+    else if (i === 5)
+        spawn(s, t);
+    else if (i === 6) {
+        s.level = 10;
+        s.seen = range(30);
+        unlock();
+    }
+    else if (e?.phase === 2) {
+        e.end = t;
+        e.phase = 3;
+    }
+}
+
+function unlock() { s.inventory = range(catalog.length); s.xp = Math.max(s.xp, CONFIG.zenXP); }
+// Delegated commands and navigation
+
+function act(a, v) {
+    let t = now();
+    reconcile(s, t);
+    let e = s.list.find(x => x.key === v);
+    msg = '';
+    mood = 0;
+    sound('tap');
+    if(a==='pet' && e && page==='cat' && v===id) {
+        if(!beingPetted(e)||affection.until-t<2000)sound('purr');
+        affection={key:e.key,until:t+4000};
+    }
+    else if (a === 'retry') { save(); }
+    else if (a === 'music' || a === 'sound') {
+        s[a] = !s[a];
+        sound('tap');
+    }
+    else if (a === 'room')
+        room = Math.max(0, Math.min(2, v));
+    else if (a === 'cat') {
+        id = v;
+        modal.scrollTop=0;
+        page = a;
+        sound('meow');
+    }
+    else if (a === 'close')
+        closePage();
+    else if (a === 'accept' && admit(s, e, t)) {
+        closePage();
+        room = 1;
+    }
+    else if (a === 'tool' && patient()) {
+        let x = patient();
+        if (treat(s, x, v, t)) {
+            sound('care');
+            mood = 1;
+            msg = 'Ottimo lavoro!';
+            if (x.phase === 2) {
+                room = patient() ? 1 : 2;
+                msg = names[x.id] + ' riposa per ' + clock(x.end - t)+(x.end-t===CONFIG.quick?' · Tutorial rapido. Prova a scattare una foto!':'');
+            }
+        }
+        else {
+            mood = 2;
+            msg = 'Quasi! Proviamo con ' + cures[x.plan[x.step]] + '.';
+        }
+    }
+    else if (a === 'out') {
+        msg = discharge(s, e, t) || '';
+        closePage();
+        if (msg)
+            msg += s.stats[e.id][1]===2 ? ' '+names[e.id]+' ti lascia un regalo · '+keepsake(e.id) : ' Visita il negozio e il Cattomatic.';
+    }
+    else if (a === 'settings' || a === 'debug' && DEBUG_ENABLED)
+        page = a;
+    else if ((a === 'dbg' || a === 'heal') && page === 'debug' && DEBUG_ENABLED) {
+        if (a === 'dbg' && v === 7)
+            return debug(v, e, t);
+        debug(a === 'heal' ? 9 : v, e, t);
+    }
+    else if (a === 'export' || a==='original' && locked && stored) {
+        let link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([a==='original'?stored:JSON.stringify(s)], { type: 'application/json' }));
+        link.download = (a==='original'?'CatClinic-originale-':'CatClinic-') + Date.now() + '.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    }
+    else if (a === 'import')
+        $('file').click();
+    else
+        extraAction(a, v, e, t);
+    tick(true);
+    if(page==='shop' && ['findItem','buy','equip'].includes(a)){
+        const sku=a==='equip'?Math.floor(v/10):v;
+        $('sku'+sku)?.scrollIntoView({block:'center'});
+    }
+}
+$('file').onchange = async (ev) => {
+    let f = ev.target.files[0];
+    ev.target.value = '';
+    if (!f)
+        return;
+    try {
+        check(f.size <= 5000000);
+        let data = validate(JSON.parse(await f.text()));
+        if (confirm('Sostituire la partita corrente con il backup?')) {
+            affection={key:-1,until:0};
+            s = data;
+            locked = false;
+            stored = undefined;
+            closePage();
+            room = 0;
+            tick(true);
+        }
+    }
+    catch {
+        alert('Backup non valido');
+    }
+};
+document.onclick = ev => { let b = ev.target.closest('button[data-a]'); if (b)
+    act(b.dataset.a, +b.dataset.v); };
+modal.oncancel = () => page = '';
+document.onkeydown = ev => {
+    if (page || ev.target.closest('input,textarea,select,[contenteditable]') || ev.metaKey || ev.ctrlKey || ev.altKey)
+        return;
+    let k = ev.key.toLowerCase(), d = ['a', 'w', 'arrowup', 'arrowleft'].includes(k) ? -1 : ['s', 'd', 'arrowdown', 'arrowright'].includes(k) ? 1 : 0;
+    if (d) {
+        ev.preventDefault();
+        act('room', room + d);
+    }
+};
+let touch;
+$('scene').addEventListener('touchstart', e => {
+    touch = e.target.closest('button') || e.touches.length !== 1 ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY };
+}, { passive: true });
+$('scene').addEventListener('touchcancel', () => touch = null);
+$('scene').addEventListener('touchend', e => {
+    if (!touch || page)
+        return;
+    let p = e.changedTouches[0], x = touch.x - p.clientX;
+    if (Math.abs(x) > Math.max(45, 2 * Math.abs(touch.y - p.clientY)))
+        act('room', room + Math.sign(x));
+    touch = null;
+}, { passive: true });
+
+function tick(force = false) {
+    const signature = () => s.list.map(e => [e.phase,e.change].join()).join();
+    const count = s.seen.length, prior = signature();
+    const readyBefore=ward(s).filter(e=>e.phase===3).length;
+    reconcile(s, now());
+    if(ward(s).filter(e=>e.phase===3).length>readyBefore){
+        msg='Un paziente è pronto! Apri la degenza e tocca la zampina verde.';
+        sound('care');
+    }else if (count < s.seen.length) {
+    sound('new');
+    msg = 'Nuova scoperta · ' + names[s.seen.at(-1)] + '!';
+    }
+    audioTick();
+    if (force || prior !== signature() || s.savedAt - lastSave >= 15000) {
+    save();
+    lastSave = s.savedAt;
+    }
+    compose();
+    draw(force);
+}
+window.addEventListener('pagehide', () => { reconcile(s, now()); save(); });
+
+function start() {
+    s = load();
+    room=patient()?1:ward(s).some(e=>e.end<=now())?2:0;
+    tick(true);
+    window.onfocus = () => tick(true);
+    document.onvisibilitychange = () => tick(true);
+    setInterval(() => { if (!document.hidden) tick(); }, 1000);
+}
+start();
+</script></html>
