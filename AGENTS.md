@@ -19,7 +19,7 @@ Tutto il gioco è in `index.html`: nessuna build, nessuna dipendenza. Una sola r
 |---|---|
 | Numeri dell'economia | `CONFIG` e `catalog` |
 | Regole pure, senza pagina | da `const CONFIG` a `// Persistence and validation` |
-| Salvataggi | `migrate` e `validate`, chiave `catclinic.v1`, `schemaVersion` 3 |
+| Salvataggi | `migrate` e `validate`, chiave `catclinic.v1`, `schemaVersion` 4 |
 | Disegni degli oggetti | `item`, `playProp`, `palettes` |
 | Pannelli | funzioni `...View` e `act` |
 | Debug | `debugTools` |
@@ -30,6 +30,7 @@ Tutto il gioco è in `index.html`: nessuna build, nessuna dipendenza. Una sola r
 
 - Il numero di un oggetto in `catalog` e quello di un gatto sono permanenti: i salvataggi li usano. I nuovi oggetti vanno in fondo.
 - Il caso passa solo da `rand(s)`: lo stesso salvataggio dà sempre gli stessi risultati, anche dopo un aggiornamento della pagina.
+- Gli arrivi usano due orologi salvati: `next` (cibo) e `wild` (spontanei). `keepCompany` garantisce i due gatti minimi.
 - Se cambia la forma del salvataggio, aumenta `schemaVersion` e aggiungi un passaggio in `migrate`.
 
 ## Verifica
