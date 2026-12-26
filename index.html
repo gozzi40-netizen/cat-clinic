@@ -159,9 +159,68 @@ button,select{touch-action:manipulation}
  button:hover:not(.on):not(.go):not(.suggested):not(.cat){background:#fffaf0}
 }
 @media(max-width:359px){nav{gap:1px}nav button{font-size:11px;padding:2px}header .row{gap:2px}header button{font-size:11px}}
+
+/* Edge-to-edge clinic. Only the menu trigger and in-use instruments intercept taps. */
+html,body{width:100%;height:100%;overflow:hidden;padding:0}
+main{width:100%;max-width:none;display:block;position:relative;height:100vh;height:100dvh;margin:0;padding:0;isolation:isolate}
+main #scene{max-width:none;position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;box-shadow:none;background:#f8dfbf;touch-action:pinch-zoom;user-select:none;cursor:grab}
+#scene>svg.fullArt{display:block;width:100%;height:100%;aspect-ratio:auto;stroke:#715b4b;stroke-width:1.55;pointer-events:none}
+#scene button.cat{touch-action:pinch-zoom}
+#hud{position:absolute;top:calc(10px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));z-index:3;justify-content:space-between;margin:0;pointer-events:none}
+#hud button{pointer-events:auto;background:#fff9ecef;box-shadow:0 2px 6px #64452522;border:1px solid #90694b55;width:46px;height:46px;border-radius:16px;padding:10px}
+#hud button svg{stroke-width:2}
+#hud .wallet,#nav,#hint:not(:empty),#panel .note{background:#fffaf0db;border:1px solid #8862452e;border-radius:24px;padding:6px 12px;color:#593f32;font-weight:bold;font-size:13px;box-shadow:0 2px 6px #64452512}
+#hud .wallet{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
+.wallet span{display:flex;align-items:center;gap:4px}
+.wallet svg{width:19px;height:19px}
+#nav,#hint,#panel,#status{position:absolute;z-index:2;pointer-events:none;margin:0}
+#nav{bottom:calc(9px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);flex-wrap:nowrap;gap:6px;padding:6px 10px}
+#nav i{height:6px;width:6px;background:#b9a593;border-radius:5px}
+#nav i.current{width:17px;background:#755541}
+#nav i.ready{background:#36996a;box-shadow:0 0 0 2px #bde8cc}
+#hint{top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:90%;width:max-content}
+#hint:empty,#panel:empty,#status:not(.warning){display:none}
+#status.warning{bottom:0;left:0;right:0;z-index:4}
+#panel{bottom:calc(34px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(580px,96%)}
+#panel .note{display:inline-block;margin-bottom:4px}
+main #panel .row{display:grid;grid-template-columns:repeat(6,1fr);margin:0;gap:4px}
+main #panel .row button{pointer-events:auto;min-width:0;width:auto;font-size:12px;padding:4px 1px;border:1px solid #a87f64;background:#fffaf2f5;border-radius:13px}
+main #panel .row button.suggested{background:#c5ebce;border:2px solid #42765b}
+#panel .tool{width:33px}
+dialog.drawer{position:fixed;inset:calc(10px + env(safe-area-inset-top)) auto auto calc(10px + env(safe-area-inset-left));margin:0;width:min(292px,90vw);border-width:1px;box-shadow:0 10px 40px #4c282639;padding:14px;max-height:calc(100dvh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+.drawer .links{display:grid;gap:5px;margin-top:12px}
+.drawer .links button{display:flex;align-items:center;text-align:left;gap:12px;padding:6px 10px;border:1px solid #e6d3bc;box-shadow:none;font-size:15px}
+.drawer .links svg{width:26px;height:26px}
+.drawer .exit{bottom:-14px}
+.drawer small{margin-top:5px}
+@media(max-aspect-ratio:94/100){
+ #panel{bottom:calc(27px + env(safe-area-inset-bottom))}
+ main #panel .row{grid-template-columns:repeat(3,1fr)}
+ #panel .tool{width:clamp(23px,4dvh,38px)}
+ #hud .wallet{gap:7px;padding:5px 8px;font-size:12px}
+ #hud{top:calc(6px + env(safe-area-inset-top))}
+ #hint:not(:empty){font-size:12px;padding:4px 8px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #panel{bottom:calc(5px + env(safe-area-inset-bottom));width:min(510px,94%)}
+ #panel .tool{width:26px}
+ #panel .note{font-size:11px;padding:3px 8px;margin-bottom:2px}
+ main #panel .row button{font-size:11px;padding:1px}
+ #hud{top:calc(4px + env(safe-area-inset-top))}
+ #hud .wallet{font-size:11px;padding:4px 7px;gap:5px}
+ #hint:not(:empty){top:14%;font-size:11px;padding:4px 8px}
+ main:has(#panel:not(:empty)) #nav{display:none}
+}
+main #hint.welcome:not(:empty){top:auto;bottom:calc(38px + env(safe-area-inset-bottom))}
+#hud .wallet{max-width:calc(100% - 54px);flex-wrap:wrap;justify-content:center;row-gap:2px}
+@media(hover:none){#scene .cat:hover{outline:none}}
+@media(max-height:500px) and (orientation:landscape){
+ #panel .tool{width:21px}
+ #panel .note{padding:2px 6px}
+}
 </style>
 <noscript>Apri questo file in un browser con JavaScript attivo per giocare a Cat Clinic.</noscript>
-<main><header id="hud"></header><nav id="nav"></nav><div id="scene"></div><section id="panel"></section><div id="hint" role="status"></div><small id="status"></small></main>
+<main><header id="hud"></header><nav id="nav" aria-label="Posizione"></nav><div id="scene" role="region"></div><section id="panel"></section><div id="hint" role="status"></div><small id="status"></small></main>
 <dialog id="modal" aria-label="Cat Clinic"></dialog><input hidden type="file" id="file" accept=".json,application/json">
 <script>
 'use strict';
@@ -765,12 +824,12 @@ function windowPane(x,y,w,h){
             line('M12 5Q15 '+h*.31+' 8 '+h*.58)+rect(2,h*.57,15,5,sage,2))+'</g>').join('')+
         rect(-5,h-6,w+10,9,'#dda578',3)+flat(rect(-3,h+3,w+6,5,'#89512a19',2)));
 }
-function floorboards(y){
-    return flat(rect(0,y,900,520-y,'#f5daba',0)+
+function floorboards(y,height=520){
+    return flat(rect(0,y,900,height-y,'#f5daba',0)+
         range(10).map(i=>rect(0,y+i*46,900,46,['#ffedcd55','#bc845710','#fff9ec24'][i%3],0)).join(''))+
         fine('#c6986a42',range(35).map(j=>group((j*193)%900,y+16+(j*61)%400,1,
             line('M0 0q18-4 42 0t35-1m-61 6h21'))).join(''))+'<g stroke="#d7ac85" stroke-width="1.1">'+
-        range(Math.ceil((520-y)/46)).map(j=>group(0,y+j*46,1,line('M0 0h900')+
+        range(Math.ceil((height-y)/46)).map(j=>group(0,y+j*46,1,line('M0 0h900')+
             range(5).map(k=>line('M'+(k*202+j%3*51)+' 0l-7 46')).join(''))).join('')+'</g>';
 }
 function pot(x,y,z){return group(x,y,z,shade(0,1,38,7)+group(0,-36,1,plant(0,0,1))+
@@ -978,6 +1037,92 @@ function diorama(r,model,cats,photo=false){
     }
     return svg(art,900,520).replace('<svg ','<svg class="diorama" ');
 }
+// Display-only layout. Album coordinates and session assignments stay unchanged.
+const tallGarden=[[135,490],[276,313],[374,596],[123,751],[378,842],[450,438]];
+const tallBeds=[[198,212],[440,328],[87,454],[327,452],[80,210],[441,206],
+    [206,329],[452,457],[80,330],[326,203],[206,456],[325,328]];
+const tallPlay=[[90,648],[266,841],[270,683],[96,832],[450,650],[450,842]];
+function tallBoards(y){return floorboards(y,960)}
+function verticalGarden(){
+    let a=flat(rect(0,0,540,960,'#d3ebed',0)+oval(455,72,48,48,'#ffe9b2')+
+        rect(0,218,540,742,'#cbdda5',0)+range(10).map(i=>oval(i*60,197,72,60+(i%3)*28,i%2?'#9ac7a0':'#89b396')).join('')+
+        line('M245 257H302L383 960H118Z','#f4e3bf'));
+    for(let i=0;i<11;i++)a+=group(i*54,192,1,line('M0 68V8L17 0L34 8V68Z',paper));
+    a+=rect(0,236,540,12,'#f2d8af',2)+shade(265,286,236,28)+
+        rect(38,60,464,210,'#fff1d2')+rect(34,264,472,18,wood,3)+
+        windowPane(70,143,100,95)+windowPane(363,143,100,95)+
+        rect(201,115,138,169,'#bb805e')+rect(210,119,120,159,sage)+rect(221,140,98,76,'#d9eff0')+
+        pawPrint(270,182,1.4,'#8ebfad')+oval(311,236,6,6,honey)+
+        line('M192 272H348L375 304H170Z','#f5c99d')+rect(170,304,205,12,wood,2)+
+        range(14).map(i=>group(18+i*36,55,1,line('M0 0h36v55q-18 25-36 0Z',i%2?rose:milk))).join('')+
+        rect(144,64,252,60,milk,20)+pawPrint(171,96,.95,wood)+pawPrint(368,96,.95,wood)+
+        '<text x="270" y="104" text-anchor="middle" stroke="none" fill="#795344" font-size="33" font-weight="bold">Cat Clinic</text>'+
+        vine(26,110,.75)+vine(478,110,.7)+pot(67,347,.97)+pot(155,318,.69)+pot(464,329,.98);
+    a+=range(7).map(i=>group(257+(i%2?26:-18),372+i*88,1,shade(0,3,44+i*4,20)+
+        fine('#c6a785',oval(0,0,44+i*4,18,'#fff4df'))+pawPrint(0,0,.65,'#edd5bd'))).join('');
+    a+=group(28,418,1,shade(100,109,117,15)+rect(12,64,16,42,wood)+rect(178,64,16,42,wood)+
+        rect(3,-9,195,31,'#df9f69')+rect(3,24,195,27,'#edb681')+
+        line('M4 51H199L211 79H-6Z','#f3bf85')+rect(-6,79,217,11,wood,2)+line('M0 65h204')+
+        rect(10,9,47,45,'#c7dda9')+blossom(33,31,1,milk));
+    for(let i=0;i<32;i++)a+=group(i%2?12+i*3:524-i*2.7,366+i*18,1,
+        flat(line('M0 0l-7-13 9 8 9-11-7 16Z','#87b57a'))+(i%3?'':blossom(2,-13,.88,i%2?paper:rose)));
+    return a+pot(491,715,.94)+pot(51,857,.86)+group(0,567,.75,gardenBorder());
+}
+function verticalClinic(model){
+    return flat(rect(0,0,540,960,'#dcebd8',0))+tallBoards(331)+warmth(331)+rect(0,323,540,17,wood,2)+
+        windowPane(26,116,237,177)+group(57,114,.8,wallShelf())+
+        group(407,130,1,rect(-53,32,158,225,milk)+rect(-43,46,138,100,'#cbe3d3')+
+        range(4).map(i=>group(-34+i*32,84,1,rect(0,0,23,48,i%2?rose:sky)+rect(2,-6,19,10,honey)+rect(1,14,21,15,paper))).join('')+
+        line('M-53 169H105M-53 201H105M13 185h22M13 229h22')+rect(8,19,44,28,paper,4)+flat(rect(19,29,22,7,rose,1)+rect(27,22,7,21,rose,1)))+
+        group(328,147,1,oval(0,0,35,35,wood)+oval(0,0,30,30,paper)+line('M0-19V0L17 7'))+
+        pot(53,418,1.08)+shade(338,593,170,28)+rect(193,460,292,135,paper)+rect(210,522,255,54,'#f8e4bf')+
+        rect(298,538,78,10,wood)+line('M210 390H455L508 493H165Z','#a3d8ce')+rect(165,493,343,21,'#76b7ab')+
+        line('M232 403H436L478 477H195Z',milk)+pawPrint(241,549,1,rose)+
+        flat(oval(150,636,147,56,rose)+oval(150,633,133,44,'#ffd7af'))+
+        oval(221,640,43,12,sky)+oval(221,637,36,9,milk)+
+        (model.slots[5]===9?group(451,416,1,item(9)):'')+pot(491,704,.77);
+}
+function verticalWard(model,cats){
+    const cap=capacity(model);
+    let a=flat(rect(0,0,540,960,'#f9dfc5',0))+tallBoards(137)+rect(0,132,540,11,wood,1)+
+        windowPane(23,43,144,72)+windowPane(371,43,144,72)+
+        group(269,89,1,rect(-37,-28,74,57,wood,3)+rect(-31,-22,62,45,paper,1)+pawPrint(0,2,1.2,rose))+
+        vine(173,44,.68)+vine(329,44,.7)+flat(oval(271,334,235,122,'#f5cbac'));
+    for(let j=0;j<cap;j++)a+=group(tallBeds[j][0]-beds[j][0],tallBeds[j][1]-beds[j][1],1,nestingBed(j,model.slots[0]));
+    if(cap<=5)a+=pot(459,201,.59);
+    if(cap<=6)a+=group(208,315,1,rect(-41,-5,82,16,sage)+rect(-39,-21,78,16,rose)+rect(-42,-36,84,16,paper));
+    a+=rect(0,489,540,22,wood,2)+rect(0,488,540,9,'#f7c88e',2)+line('M210 492H330L355 532H181Z','#efc696')+
+        flat(oval(273,722,243,156,'#a5cabc')+oval(273,722,230,145,'#d2e7d6'))+
+        fine('#8eb29e',oval(273,722,220,136,'none'))+pawPrint(270,754,2.1,'#b4d7c6')+
+        group(75,747,.95,[4,12,13].includes(model.slots[0])?item(model.slots[0]):pot(0,0,.65))+
+        group(456,740,.94,model.slots[4]>=0?item(model.slots[4]):plant(0,0,.75));
+    toysFor(model).forEach((p,j)=>{if(p!==undefined&&!cats.some(c=>c.station===j))a+=at(tallPlay[j],120,playProp(p))});
+    return a;
+}
+function viewportArt(cats){
+    const scene=$('scene'), ratio=scene.clientWidth/Math.max(1,scene.clientHeight);
+    const tall=ratio<.94, w=tall?540:900,h=tall?960:520;
+    const points=cats.map(c=>!tall?locationOf(c,room):room===0?tallGarden[c.garden]:
+        room===1?[341,464]:c.station<0?tallBeds[c.pos]:tallPlay[c.station]);
+    const size=tall?[126,173,112][room]:sceneSize(room);
+    // Keep silhouettes at natural proportions when the scenery fills a different aspect ratio.
+    const factor=Math.min(1.25,Math.max(.7,ratio*h/w));
+    const place=(point,z,art)=>'<g transform="translate('+point[0]+' '+point[1]+') scale('+Math.min(1,1/factor)+' '+Math.min(1,factor)+')">'+at([0,0],z,art)+'</g>';
+    let bg=tall?[verticalGarden,verticalClinic,verticalWard][room](s,cats):
+        room===0?gardenRoom():room===1?clinicRoom(s):wardRoom(s,cats);
+    if(room===1){
+        bg+=place(tall?[127,635]:[239,387],tall?182:153,catArt(30,4,0,mood===1));
+        if(patient())bg+=group(tall?196:278,tall?590:343,.5,toolArt(patient().plan[patient().step]));
+    }
+    cats.forEach((c,j)=>bg+=place(points[j],size,catArt(c.id,c.form,c.phase,c.reaction===2,c.pose===10)));
+    return svg(bg,w,h).replace('<svg ','<svg preserveAspectRatio="none" class="fullArt" ')+
+        cats.map((c,j)=>{
+            const [x,y]=points[j],label=names[c.id]+' · '+moods[c.form]+[' · In attesa',' · In cura',' · In guarigione',' · Pronto'][c.phase];
+            return '<button class="cat" data-a="cat" data-v="'+c.key+'" aria-label="'+label+'" title="'+label+
+                '" style="left:'+100*x/w+'%;top:'+100*(y-size*.32*Math.min(1,factor))/h+'%;width:'+size*100/w+'%;height:'+size*76/h+'%"></button>';
+        }).join('');
+}
+
 let previousArt='';
 function paintScene(){
     const scene=$('scene'), patients=room===0?waiting(s):room===1?[patient()].filter(Boolean):ward(s);
@@ -987,22 +1132,36 @@ function paintScene(){
     });
     cats.forEach((c,j)=>{c.phase=patients[j].phase;c.key=patients[j].key});
     const advice=room===1&&patient()?cures[patient().plan[patient().step]]:'Ti aspetto!';
-    const signature=JSON.stringify([room,cats,s.level,s.slots,advice,mood]);
+    const signature=JSON.stringify([room,cats,s.level,s.slots,advice,mood,scene.clientWidth,scene.clientHeight]);
     if(previousArt===signature)return;
     previousArt=signature;
     scene.className=['garden','consult','ward'][room];
     const focused=scene.contains(document.activeElement)?document.activeElement.dataset.v:null;
-    scene.innerHTML=diorama(room,s,cats)+(room===1?'<div class="bubble">Egidio · '+advice+'</div>':'')+
-        cats.map(c=>{
-            const [x,y]=locationOf(c,room);
-            const label=names[c.id]+' · '+moods[c.form]+[' · In attesa',' · In cura',' · In guarigione',' · Pronto'][c.phase];
-            return '<button class="cat" data-a="cat" data-v="'+c.key+'" aria-label="'+label+'" title="'+label+
-                '" style="left:'+x/9+'%;top:'+(y-sceneSize(room)*.32)/5.2+'%"></button>';
-        }).join('');
+    scene.setAttribute('aria-label',rooms[room]+' · Scorri o usa le frecce per cambiare stanza');
+    scene.innerHTML=viewportArt(cats);
     if(focused)scene.querySelector('[data-v="'+focused+'"]')?.focus({preventScroll:true});
 }
 
-function extras() { return row(btn('shop', 'Negozio') + btn('book', 'Cattomatic ' + s.seen.length + '/30') + btn('album', 'Album')); }
+function wallet(n){
+    const money=svg(oval(12,12,10,10,'#f8cf69')+oval(12,12,6,6,'#ffe59c'),24,24);
+    const catCoin=svg(oval(12,12,10,10,'#a8d9bf')+pawPrint(12,13,.52,'#42694d'),24,24);
+    return '<button data-a="menu" aria-label="Apri menu" aria-haspopup="dialog">'+svg(line('M3 5h18M3 12h18M3 19h18'),24,24)+'</button>'+
+        '<div class="wallet">Liv. '+s.level+'<span aria-label="'+s.coins+' monete">'+money+s.coins+'</span>'+
+        '<span aria-label="'+s.cc+' Cat Coin">'+catCoin+s.cc+'</span>'+(n?' · '+n+' pronti':'')+'</div>';
+}
+function menuView(){
+    const count=ward(s).length;
+    const link=(a,icon,title,off=false)=>btn(a,svg(icon,30,30)+title,0,'',off);
+    return '<b>Cat Clinic</b><small>Livello '+s.level+' · '+s.xp+' XP · '+active(s).length+'/'+capacity(s)+' posti</small>'+
+        '<div class="links">'+
+        link('shop',rect(5,11,20,16,honey,2)+line('M3 12L6 4H24L27 12Q24 18 19 13Q15 18 11 13Q6 18 3 12Z',rose),'Negozio')+
+        link('book',rect(4,3,22,25,sage,4)+pawPrint(15,16,.6,milk),'Cattomatic · '+s.seen.length+'/30')+
+        link('album',rect(3,5,24,21,paper,3)+line('M6 22l6-9 5 5 3-4 4 8Z',sage)+oval(20,10,2,2,honey),'Album')+
+        link('snap',rect(3,8,24,18,sky,4)+rect(10,4,10,4,milk,2)+oval(15,17,6,6,paper),'Foto di gruppo',!count)+
+        link('rounds',rect(6,5,18,23,milk,3)+rect(10,2,10,6,honey,2)+line('M10 15h10m-5-5v10'),'Giro visite · '+count,!count)+
+        link('settings',line('M3 9h24M3 21h24')+oval(10,9,4,4,rose)+oval(21,21,4,4,sage),'Opzioni')+'</div>'+
+        '<small>Scorri verso destra o sinistra oppure usa le frecce.</small><small>'+ (saveWarning||'Salvataggio locale')+'</small>';
+}
 
 function toolArt(i) {
     let shapes = [rect(20, 34, 60, 32, '#ffd397') + line('M37 35v30m26-30v30M43 50h14m-7-7v14'), rect(29, 28, 42, 55, pink) + rect(33, 15, 34, 16, paper) + rect(30, 42, 40, 25, paper) + line('M43 54h14m-7-7v14'), rect(29, 35, 43, 48, mint) + line('M50 35V17H74M37 17h17M41 59h18m-9-9v18'), line('M50 10Q-6 79 50 84Q106 79 50 10Z', '#9cdcef') + line('M33 59q0 11 12 13'), rect(43, 49, 14, 39, wood) + rect(28, 9, 44, 55, pink, 20) + range(9).map(j => oval(40 + j % 3 * 10, 24 + Math.floor(j / 3) * 12, 2, 3, paper)).join(''), line('M32 44h36v39H32ZM39 44L47 10H53L61 44Z', '#b7dcfc') + rect(31, 36, 38, 12, paper) + oval(50, 64, 10, 6, paper) + oval(50, 64, 3, 4, ink)];
@@ -1038,16 +1197,22 @@ function clinicTip(e,w,n){
 }
 function draw(refresh = true) {
     let e = patient(), w = ward(s), n = w.filter(x => x.phase === 3).length;
-    put('hud', '<b>Cat Clinic</b> Liv. ' + s.level + ' · ' + s.xp + ' XP · ' + s.coins + ' monete · ' + s.cc + ' Cat Coin' + extras() + btn('settings', 'Opzioni'));
-    put('nav', btn('room', '‹', room - 1, '', !room) + rooms.map((r, i) => btn('room', r + (i === 2 && n ? ' • ' + n : ''), i, i === room ? 'on' : '')).join('') + btn('room', '›', room + 1, '', room === 2));
+    put('hud',wallet(n));
+    put('nav',rooms.map((r,i)=>'<i class="'+(room===i?'current ':'')+(i===2&&n?'ready':'')+'"></i>').join(''));
+    $('nav').setAttribute('aria-label', rooms[room]+' · '+(room+1)+' di 3');
     paintScene();
-    put('panel', (room + 1) + '/3 · ' + active(s).length + '/' + capacity(s) + ' posti riservati · ' + (room === 0 ? waiting(s).length + '/4 in attesa' + (waiting(s).length < 4 ? ' · Arrivo ' + clock(s.next - s.savedAt) : '') : room === 1 ? (e ? names[e.id] + ' · ' + e.step + '/' + e.plan.length + ' · Egidio suggerisce ' + cures[e.plan[e.step]] + ' (' + symptoms[e.plan[e.step]] + ')' : 'Nessuno in cura') + row(cures.map((_, i) => btn('tool', tools(i), i, e&&e.plan[e.step]===i?'suggested':'', !e)).join('')) + s.list.filter(x => x.phase === 1).map(x => names[x.id]).join(' → ') : n + ' pronti' + wardActions()));
-    $('hint').textContent = msg || clinicTip(e,w,n);
+    put('panel',room===1&&e?'<span class="note">'+names[e.id]+' · '+e.step+'/'+e.plan.length+' · Egidio suggerisce '+cures[e.plan[e.step]]+'</span>'+
+        row(cures.map((_,i)=>btn('tool',tools(i),i,e.plan[e.step]===i?'suggested':'')).join('')):'');
+    const tip=msg || (room===0?'Tocca un gatto · Scorri per cambiare stanza':room===1&&!e?'Scorri a destra per accogliere un gatto':room===2&&!w.length?'Qui riposeranno i pazienti.':'');
+    if(tip!==lastTip){lastTip=tip;tipUntil=Date.now()+4200}
+    $('hint').className=room===0?'welcome':'';
+    $('hint').textContent=Date.now()<tipUntil?tip:'';
+
     $('status').classList.toggle('warning',!!saveWarning);
-    if (page && (refresh || page === 'cat' || page==='rounds'))
+    if (page && (refresh || page === 'cat' || page==='rounds'||page==='menu'))
         show();
 }
-let lastSave = 0;
+let lastSave = 0, lastTip='',tipUntil=0;
 
 function wardActions() {
     return ward(s).length?'<div class="wardMenu">'+btn('snap','Foto di gruppo',0)+btn('rounds','Giro visite')+'</div>':'';
@@ -1069,11 +1234,12 @@ function guideView(){
         '<h3>3 · Fotografa e saluta</h3><p>Il primo ricovero dura 30 secondi. I successivi durano 4 o 8 ore, anche a pagina chiusa. Il cerotto indica il recupero e la zampina verde indica che il gatto è pronto. Puoi tenere 200 foto.</p>'+
         '<p>Ogni dimissione vale 100 monete e 10 XP. Entro 24 ore dalla guarigione ricevi altre 25 monete e 1 Cat Coin. Se arrivi dopo, il gatto resta in salute.</p>'+
         '<h3>4 · Scopri</h3><p>Apri il Cattomatic e tocca i punti interrogativi. Compra gli oggetti suggeriti nel negozio e assegnali a una postazione per attirare nuovi gatti. Al secondo saluto ogni gatto lascia un ricordino nel diario.</p>'+
-        '<h3>Comandi e backup</h3><p>Scorri sullo sfondo oppure usa le frecce o WASD. Esporta un JSON prima di spostare il file o cambiare browser. Il salvataggio è locale e non si sincronizza tra dispositivi.</p></div>'+btn('settings','Opzioni');
+        '<h3>Comandi e backup</h3><p>Scorri sulla scena, trascina con il mouse oppure usa le frecce o WASD. Tocca ☰ per aprire il menu, il giro visite e la foto di gruppo. Esporta un JSON prima di spostare il file o cambiare browser. Il salvataggio è locale e non si sincronizza tra dispositivi.</p></div>'+btn('settings','Opzioni');
 }
 
 
 function show() {
+    modal.classList.toggle('drawer',page==='menu');
     let e = s.list.find(x => x.key === id), body = '';
     if (page === 'cat' && e) {
         let full = active(s).length >= capacity(s);
@@ -1095,6 +1261,7 @@ function show() {
                 'Bonus scaduto · '+CONFIG.pay+' monete')+'</p>'+photoButton(e);
         }
     }
+    else if(page==='menu')body=menuView();
     else if(page==='rounds')body=roundsView();
     else if(page==='guide')body=guideView();
     else if (page === 'settings')
@@ -1426,7 +1593,8 @@ function act(a, v) {
     msg = '';
     mood = 0;
     sound('tap');
-    if(a==='pet' && e && page==='cat' && v===id) {
+    if(a==='menu'){page='menu';modal.scrollTop=0;}
+    else if(a==='pet' && e && page==='cat' && v===id) {
         if(!beingPetted(e)||affection.until-t<2000)sound('purr');
         affection={key:e.key,until:t+4000};
     }
@@ -1529,19 +1697,30 @@ document.onkeydown = ev => {
         act('room', room + d);
     }
 };
-let touch;
-$('scene').addEventListener('touchstart', e => {
-    touch = e.target.closest('button') || e.touches.length !== 1 ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY };
-}, { passive: true });
-$('scene').addEventListener('touchcancel', () => touch = null);
-$('scene').addEventListener('touchend', e => {
-    if (!touch || page)
-        return;
-    let p = e.changedTouches[0], x = touch.x - p.clientX;
-    if (Math.abs(x) > Math.max(45, 2 * Math.abs(touch.y - p.clientY)))
-        act('room', room + Math.sign(x));
-    touch = null;
-}, { passive: true });
+// One navigation gesture for touch, pen and mouse. A swipe cancels the underlying tap.
+let gesture=null;
+const surface=$('scene');
+surface.addEventListener('pointerdown',ev=>{
+    gesture=ev.isPrimary&&ev.button===0?{id:ev.pointerId,x:ev.clientX,y:ev.clientY}:null;
+});
+window.addEventListener('pointercancel',()=>gesture=null);
+window.addEventListener('pointerup',ev=>{
+    const g=gesture;gesture=null;
+    if(!g||page||ev.pointerId!==g.id)return;
+    const dx=g.x-ev.clientX;
+    if(Math.abs(dx)>Math.max(40,1.6*Math.abs(g.y-ev.clientY))){
+        const cancel=e=>{if(surface.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}};
+        window.addEventListener('click',cancel,{once:true,capture:true});
+        setTimeout(()=>window.removeEventListener('click',cancel,true),280);
+        act('room',room+Math.sign(dx));
+    }
+});
+modal.addEventListener('click',ev=>{
+    if(ev.target!==modal)return;
+    const r=modal.getBoundingClientRect();
+    if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)closePage();
+});
+window.addEventListener('resize',()=>{if(s)paintScene()});
 
 function tick(force = false) {
     const signature = () => s.list.map(e => [e.phase,e.change].join()).join();
