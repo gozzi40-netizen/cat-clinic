@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<title>Cat Clinic</title>
+<rect width="512" height="512" fill="#87c8b3"/>
+<g transform="translate(256 256) scale(0.96) translate(-256 -256)" stroke="#503933" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+<path fill="#fff6de" d="M66 233Q52 142 74 71Q82 42 110 59L192 119Q249 103 307 119L389 59Q416 41 423 73Q442 148 429 231C504 364 394 432 248 432S-5 366 66 233Z"/>
+<path fill="#f3a156" stroke="none" d="M73 235Q59 141 81 73Q86 52 106 65L191 127Q202 187 154 218Q117 241 73 235ZM313 124L393 65Q412 52 416 76Q432 140 425 199Q353 184 313 124Z"/>
+<path fill="#ffb5a0" stroke="none" d="M98 161L105 95L155 135Q120 139 98 161M343 134L393 95L402 161Q376 141 343 134"/>
+<g stroke="none" fill="#503933"><ellipse cx="157" cy="256" rx="20" ry="24"/><ellipse cx="333" cy="256" rx="20" ry="24"/><path d="M227 280Q245 273 263 280Q264 292 245 301Q226 292 227 280"/></g>
+<path fill="none" stroke-width="16" d="M245 296C244 322 216 329 205 309M245 296C246 322 274 329 285 309"/>
+
+<circle cx="392" cy="385" r="96" fill="#226c5b" stroke="#fff6de" stroke-width="13"/>
+<path stroke="#fff6de" stroke-width="37" stroke-linecap="round" d="M392 340V430M347 385H437"/>
+</g></svg>
