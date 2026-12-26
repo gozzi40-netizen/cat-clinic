@@ -1201,8 +1201,10 @@ function viewportArt(cats){
     // Keep silhouettes at natural proportions when the scenery fills a different aspect ratio.
     const factor=Math.min(1.25,Math.max(.7,ratio*h/w));
     const place=(point,z,art)=>'<g transform="translate('+point[0]+' '+point[1]+') scale('+Math.min(1,1/factor)+' '+Math.min(1,factor)+')">'+at([0,0],z,art)+'</g>';
-    let bg=tall?[verticalGarden,verticalClinic,verticalWard][room](s,cats):
-        room===0?gardenRoom():room===1?clinicRoom(s):wardRoom(s,cats);
+    // A toy stays on the floor until its cat arrives.
+    const settled=cats.filter(c=>!c.step);
+    let bg=tall?[verticalGarden,verticalClinic,verticalWard][room](s,settled):
+        room===0?gardenRoom():room===1?clinicRoom(s):wardRoom(s,settled);
     if(room===1){
         bg+=place(tall?[127,635]:[239,387],tall?182:153,catArt(30,4,0,mood===1));
         if(patient())bg+=group(tall?196:278,tall?590:343,.5,toolArt(patient().plan[patient().step]));
@@ -1211,8 +1213,12 @@ function viewportArt(cats){
     if(room===0)bowls.forEach((q,j)=>bg+=group(q[0],q[1],unit,bowlArt(s.food.bowls[j])));
     if(room===1)bg+=group(sack[0],sack[1],tall?1.15:1,sackArt());
     // A walk is replayed from its start time, so a repaint never restarts it.
-    cats.forEach((c,j)=>{
-        const gait=c.step&&gaitOf(c.step,Math.round(performance.now()-c.walked-c.step.start));
+    // In the ward, cats further down the room are drawn in front of those behind them.
+    const depth=j=>points[j][1]+(cats[j].step?(cats[j].step.a[1]+cats[j].step.b[1])/2*cats[j].step.ky:0);
+    const order=range(cats.length);
+    if(room===2)order.sort((x,y)=>depth(x)-depth(y));
+    order.forEach(j=>{
+        const c=cats[j], gait=c.step&&gaitOf(c.step,Math.round(performance.now()-c.walked-c.step.start));
         bg+=gait?gait.travel+place(points[j],size,walkingCat(c,gait))+'</g>':
             place(points[j],size,catArt(c.id,c.form,c.phase,c.reaction===2,c.pose===10));
     });
@@ -1232,23 +1238,47 @@ function viewportArt(cats){
 const bowlSpots=[[392,388],[452,394],[512,388]], tallBowls=[[236,686],[304,692],[372,686]];
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
 let nextWalk=0;
-// Scale of the drawings in the garden, so that steps match the distance covered on screen.
-function gardenView(){
+// Scale of the drawings in the current room, so that steps match the distance covered on screen.
+function sceneView(){
     const scene=$('scene'), ratio=scene.clientWidth/Math.max(1,scene.clientHeight), tall=ratio<.94;
-    const factor=Math.min(1.25,Math.max(.7,ratio*(tall?960/540:520/900))), size=tall?126:sceneSize(0);
-    return {spots:tall?tallGarden:gardenSpots,kx:Math.min(1,1/factor)*size/100,ky:Math.min(1,factor)*size/100};
+    const factor=Math.min(1.25,Math.max(.7,ratio*(tall?960/540:520/900))), size=tall?[126,173,112][room]:sceneSize(room);
+    return {tall,kx:Math.min(1,1/factor)*size/100,ky:Math.min(1,factor)*size/100};
 }
-// Steep routes are split: straight up or down the garden first, then sideways.
+// The ward is crossed along the aisles between the beds, then down the steps to the play area.
+const wardWay={aisles:[215],center:444,foot:352,via:{1:[285,372]}};
+const tallWardWay={aisles:[270,392],center:264,foot:545,via:{1:[185,700],3:[185,700],5:[360,740]}};
+function wardPath(a,b,tall){
+    const way=tall?tallWardWay:wardWay, spot=q=>q.station<0?(tall?tallBeds:beds)[q.bed]:(tall?tallPlay:playSpots)[q.station];
+    // The way out of a place, up to the central passage.
+    const exit=q=>{
+        const [x,y]=spot(q);
+        if(q.station>=0)return [[x,y],...(way.via[q.station]?[way.via[q.station]]:[]),[way.center,way.foot]];
+        const aisle=way.aisles[tall&&y>400?1:0];
+        return [[x,y],[x,aisle],[way.center,aisle]];
+    };
+    const out=exit(a), back=exit(b).reverse(), sameAisle=a.station<0&&b.station<0&&out[1][1]===back[1][1];
+    return (sameAisle?[out[0],out[1],back[1],back[2]]:[...out,...back]).filter((q,i,all)=>!i||Math.hypot(q[0]-all[i-1][0],q[1]-all[i-1][1])>3);
+}
+function walkPath(c,tall){
+    if(c.garden===undefined)return wardPath(c.from,{bed:c.pos??c.bed,station:c.station},tall);
+    const spots=tall?tallGarden:gardenSpots;
+    return [spots[c.from],spots[c.garden]];
+}
+// Steep routes are split: straight up or down first, then sideways.
 // Lengths are in cat units (a cat is 100 wide). pace: units per second, step: ground covered by a planted paw.
 function walkRoute(c){
-    const {spots,kx,ky}=gardenView(), to=spots[c.garden], from=spots[c.from];
-    const x=(from[0]-to[0])/kx, y=(from[1]-to[1])/ky, steep=Math.abs(y)>.55*Math.abs(x);
-    const turn=!steep?null:Math.abs(x)<.35*Math.abs(y)?[0,0]:[x,Math.sign(y)*.3*Math.abs(x)];
-    const stops=!turn?[[x,y],[0,0]]:turn[0]?[[x,y],turn,[0,0]]:[[x,y],[0,0]];
+    const {tall,kx,ky}=sceneView(), path=walkPath(c,tall), to=path.at(-1);
+    const points=path.map(q=>[(q[0]-to[0])/kx,(q[1]-to[1])/ky]), stops=[points[0]], sides=[];
+    for(const b of points.slice(1)){
+        const a=stops.at(-1), x=a[0]-b[0], y=a[1]-b[1];
+        if(Math.abs(y)<=.55*Math.abs(x)){stops.push(b);sides.push(true)}
+        else if(Math.abs(x)<.35*Math.abs(y)){stops.push(b);sides.push(false)}
+        else{stops.push([a[0],b[1]+Math.sign(y)*.3*Math.abs(x)],b);sides.push(false,true)}
+    }
     let start=0;
     return stops.slice(1).map((b,i)=>{
         const a=stops[i], dx=b[0]-a[0], dy=b[1]-a[1], length=Math.hypot(dx,dy);
-        const side=!(turn&&i===0), pace=side?44:34, step=side?21:14, ease=Math.min(500,1000*length/pace);
+        const side=sides[i], pace=side?44:34, step=side?21:14, ease=Math.min(500,1000*length/pace);
         const leg={a,b,dx,dy,length,ease,kx,ky,stride:step/.64,form:side?17:dy>0?18:19,right:side&&dx>0,start,time:1000*length/pace+ease};
         start+=leg.time;
         return leg;
@@ -1264,7 +1294,7 @@ function walked(leg,ms){
     const {ease,time,length}=leg, v=length/(time-ease), t=Math.max(0,Math.min(time,ms));
     return t<ease?v*t*t/2/ease:t>time-ease?length-v*(time-t)**2/2/ease:v*(t-ease/2);
 }
-// Every paw is planted at a fixed point of the garden and only moves while lifted.
+// Every paw is planted at a fixed point of the floor and only moves while lifted.
 function gaitOf(leg,age){
     const count=Math.max(8,Math.ceil(leg.time/50)), at=range(count+1).map(i=>walked(leg,leg.time*i/count));
     const animate=(values,type)=>'<animate'+(type?'Transform attributeName="transform" type="'+type+'"':' attributeName="d"')+
@@ -1297,7 +1327,7 @@ function gaitOf(leg,age){
     };
 }
 function walkingCat(c,gait){
-    const art=catArt(c.id,c.step.form,0,false,false,gait);
+    const art=catArt(c.id,c.step.form,c.phase,false,c.pose===10,gait);
     return c.step.right?'<g transform="translate(100 0) scale(-1 1)">'+art+'</g>':art;
 }
 function bowlArt(n){
@@ -1313,7 +1343,7 @@ function sackArt(){
 }
 // Cats walk around the bowls, never through them.
 function clearRoute(c){
-    const {spots,kx,ky}=gardenView(), end=spots[c.garden], [x0,x1,y0,y1]=spots===tallGarden?[160,450,662,716]:[315,592,368,408];
+    const {tall,kx,ky}=sceneView(), end=(tall?tallGarden:gardenSpots)[c.garden], [x0,x1,y0,y1]=tall?[160,450,662,716]:[315,592,368,408];
     return walkRoute(c).every(leg=>range(21).every(i=>{
         const x=end[0]+(leg.a[0]+leg.dx*i/20)*kx, y=end[1]+(leg.a[1]+leg.dy*i/20)*ky;
         return x<x0||x>x1||y<y0||y>y1;
@@ -1323,18 +1353,41 @@ function wander(){
     const t=performance.now();
     if(t<nextWalk)return;
     nextWalk=t+5000+Math.random()*5000;
-    const cats=waiting(s).filter(e=>!(page==='cat'&&id===e.key)&&!beingPetted(e));
-    if(room!==0||calm.matches||!cats.length)return;
+    const cats=(room===0?waiting(s):room===2?ward(s):[]).filter(e=>!(page==='cat'&&id===e.key)&&!beingPetted(e));
+    if(calm.matches||!cats.length)return;
     const a=assignments.get(cats[Math.floor(Math.random()*cats.length)].key);
+    if(walkLeg(a)||!(room===0?strollGarden(a):strollWard(a)))return;
+    a.walked=t;
+    for(const leg of walkRoute(a))setTimeout(paintScene,leg.start+leg.time+20);
+}
+function strollGarden(a){
     const taken=[...assignments.values()].map(b=>b.garden);
     const distance=g=>Math.hypot(gardenSpots[g][0]-gardenSpots[a.garden][0],gardenSpots[g][1]-gardenSpots[a.garden][1]);
     const options=range(gardenSpots.length).filter(g=>!taken.includes(g)&&clearRoute({from:a.garden,garden:g})).sort((x,y)=>distance(x)-distance(y)).slice(0,3);
-    if(!options.length||walkLeg(a))return;
+    if(!options.length)return false;
     a.from=a.garden;
     a.garden=options[Math.floor(Math.random()*options.length)];
-    a.walked=t;
     a.form=mixArt(gardenForms[a.garden])[0];
-    for(const leg of walkRoute(a))setTimeout(paintScene,leg.start+leg.time+20);
+    return true;
+}
+// A cat at play keeps its bed. It can go back there, to another free bed or to a free toy.
+function strollWard(a){
+    const others=[...assignments.values()].filter(b=>b!==a), props=toysFor(s), from={bed:a.bed,station:a.station};
+    const toys=range(props.length).filter(j=>props[j]!==undefined&&j!==a.station&&!others.some(b=>b.station===j)).map(station=>({bed:a.bed,station}));
+    const rests=range(capacity(s)).filter(j=>(j!==a.bed||a.station>=0)&&!others.some(b=>b.bed===j)).map(bed=>({bed,station:-1}));
+    const options=!rests.length||toys.length&&Math.random()<.5?toys:rests;
+    if(!options.length)return false;
+    const last=q=>walkRoute({...q,from}).at(-1), time=q=>last(q).start+last(q).time;
+    const to=options.map(q=>[time(q),q]).sort((x,y)=>x[0]-y[0]).slice(0,3)[Math.floor(Math.random()*Math.min(3,options.length))][1];
+    a.from=from;a.bed=to.bed;a.station=to.station;
+    if(to.station<0){
+        a.rest=a.form=mixArt(restPoses)[0];
+        a.object=-1;
+    }else{
+        a.form=props[to.station];
+        a.object=to.station%2?s.slots[(to.station+1)/2]:-1;
+    }
+    return true;
 }
 
 let previousArt='';
@@ -1344,7 +1397,10 @@ function paintScene(){
         const spot=assignments.get(e.key);
         return {id:e.id,garden:spot.garden,from:spot.from,walked:spot.walked,form:room===1?1:spot.form,reaction:beingPetted(e)?2:0};
     });
-    cats.forEach((c,j)=>{c.phase=patients[j].phase;c.key=patients[j].key;c.step=room===0?walkLeg(c):null});
+    cats.forEach((c,j)=>{c.phase=patients[j].phase;c.key=patients[j].key;
+        if(room===2){const {from,walked}=assignments.get(c.key);Object.assign(c,{from,walked})}
+        c.step=room===1?null:walkLeg(c);
+    });
     const advice=room===1&&patient()?cures[patient().plan[patient().step]]:'Ti aspetto!';
     const signature=JSON.stringify([room,cats,s.food.bowls,s.level,s.slots,advice,mood,scene.clientWidth,scene.clientHeight]);
     if(previousArt===signature)return;
